@@ -6,17 +6,18 @@
 
     <!--
       Keep the ASP.NET Core / EF Core families in lockstep. They are not three
-      independent choices: ASP.NET Core 10.0.13 depends on EF Core and
-      Extensions 10.0.13, and with transitive pinning on, leaving either behind
+      independent choices: ASP.NET Core 10.0.16 depends on EF Core and
+      Extensions 10.0.16, and with transitive pinning on, leaving either behind
       fails the restore outright as a package downgrade (NU1109).
 
-      Moved to 10.0.13 because 10.0.9 shipped Microsoft.AspNetCore.SignalR.Common
-      with advisory GHSA-334f-vvp4-7g6p, which NuGet audit raises and
-      TreatWarningsAsErrors turns into a failed build on any clean restore.
+      NuGet audit raises published advisories and TreatWarningsAsErrors turns
+      them into a failed build on any clean restore. Moved to 10.0.16 for the
+      December 2026 denial-of-service fixes in Identity and Validation:
+      GHSA-47j5-f64q-w7xc, GHSA-fq9x-gv3c-8fxr and GHSA-rqwp-67g9-2w53.
     -->
-    <AspNetCoreVersion>10.0.13</AspNetCoreVersion>
-    <EfCoreVersion>10.0.13</EfCoreVersion>
-    <ExtensionsVersion>10.0.13</ExtensionsVersion>
+    <AspNetCoreVersion>10.0.16</AspNetCoreVersion>
+    <EfCoreVersion>10.0.16</EfCoreVersion>
+    <ExtensionsVersion>10.0.16</ExtensionsVersion>
   </PropertyGroup>
 
   <ItemGroup Label="ASP.NET Core">
@@ -85,7 +86,9 @@
     Review on every framework bump - a pin that is no longer needed is noise.
   -->
   <ItemGroup Label="Security pins (transitive)">
-    <PackageVersion Include="Microsoft.OpenApi" Version="2.12.2" />
+    <PackageVersion Include="Microsoft.OpenApi" Version="2.13.0" />
+    <!-- Via Microsoft.IdentityModel.Tokens, which asks for 10.0.2: GHSA-jhxf-6qff-p2jg. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="$(ExtensionsVersion)" />
     <PackageVersion Include="Microsoft.IdentityModel.Tokens" Version="8.22.0" />
     <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.22.0" />
     <PackageVersion Include="Microsoft.IdentityModel.Logging" Version="8.22.0" />
@@ -93,11 +96,11 @@
     <PackageVersion Include="Microsoft.IdentityModel.Protocols" Version="8.22.0" />
     <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.22.0" />
     <PackageVersion Include="SSH.NET" Version="2026.0.0" />
-    <PackageVersion Include="SQLitePCLRaw.core" Version="2.1.13" />
-    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.13" />
+    <PackageVersion Include="SQLitePCLRaw.core" Version="2.1.14" />
+    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11" />
-    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.13" />
-    <PackageVersion Include="SQLitePCLRaw.provider.e_sqlite3" Version="2.1.13" />
+    <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
+    <PackageVersion Include="SQLitePCLRaw.provider.e_sqlite3" Version="2.1.14" />
   </ItemGroup>
 
 </Project>
