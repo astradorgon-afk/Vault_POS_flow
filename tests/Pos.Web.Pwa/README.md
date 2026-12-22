@@ -1,6 +1,16 @@
 # Published PWA browser smoke
 
-Publish `Pos.Web` and run the published app from its output directory on a local HTTP port. Localhost is a secure context for service workers. Then run:
+Publish `Pos.Web` and run the published app from its output directory on a local HTTP port. Localhost is a secure context for service workers. `unified-login` and `online-preparation` sign in through the server, so start the fake API first and point the app at it:
+
+```powershell
+node tests/Pos.Web.Pwa/fake-preparation-api.cjs 5188
+
+# In a second window, from the published output directory
+$env:Api__BaseAddress = 'http://127.0.0.1:5188'
+./Pos.Web.exe --urls http://localhost:5321
+```
+
+Then run, from the repository root in a third window:
 
 ```powershell
 $env:VAULTFLOW_PLAYWRIGHT_PACKAGE = '<path to installed Playwright package>'
@@ -8,10 +18,17 @@ node tests/Pos.Web.Pwa/offline-workflow.cjs http://localhost:5321
 node tests/Pos.Web.Pwa/startup.cjs http://localhost:5321
 node tests/Pos.Web.Pwa/web-styling.cjs http://localhost:5321
 node tests/Pos.Web.Pwa/installability.cjs http://localhost:5321
+node tests/Pos.Web.Pwa/unified-login.cjs http://localhost:5321
+node tests/Pos.Web.Pwa/login-preparation.cjs http://localhost:5321
+node tests/Pos.Web.Pwa/online-preparation.cjs http://localhost:5321
+node tests/Pos.Web.Pwa/cache-recovery-browser.cjs http://localhost:5321
+node tests/Pos.Web.Pwa/cache-repair.cjs
 ```
 
 When Playwright is installed in `node_modules`, omit `VAULTFLOW_PLAYWRIGHT_PACKAGE`.
-The test mocks the same-origin API in the page, then checks enrollment, encrypted draft reload, offline inventory, scanner caching, reconnection, retry with the same event ID and sequence, two employees on one device, and concurrent offline tabs. It does not exercise a real API or phone camera.
+The workflow test mocks the same-origin API in the page, then checks enrollment, encrypted draft reload, offline inventory, scanner caching, reconnection, retry with the same event ID and sequence, two employees on one device, and concurrent offline tabs. It does not exercise a real API or phone camera.
+
+The cache repair test needs no browser or server: it runs the service worker against a fake cache and network. It checks that a missing cache downloads again, that a dropped file is retried, and that a failed or empty download is never reported as ready.
 
 The startup test uses a phone viewport and holds a runtime download to verify the static loading screen. It then checks successful startup and a readable retry screen when the download fails.
 

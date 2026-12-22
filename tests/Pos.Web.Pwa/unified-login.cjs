@@ -21,7 +21,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5432';
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
     await Promise.race([interactive, new Promise((_, reject) =>
       setTimeout(() => reject(new Error('Interactive login did not connect.')), 20000))]);
-    const otpToggle = page.getByRole('button', { name: 'Have a two-factor code?' });
+    const otpToggle = page.getByRole('button', { name: 'Sign-in options' });
     await otpToggle.waitFor();
     if (await page.getByLabel('Two-factor code').count()) throw new Error('Two-factor field was open by default.');
     for (let attempt = 0; attempt < 10 && !await page.getByLabel('Two-factor code').count(); attempt++) {

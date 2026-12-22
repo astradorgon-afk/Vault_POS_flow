@@ -8,7 +8,9 @@ const secondUserId = '4905272e-b03c-4269-97f0-7fe35af91aad';
 const productId = 'ee4a8c8e-44cc-4c30-bbac-aea229612b2a';
 const unitId = '71e7f562-1191-4531-9af4-71397327096c';
 const orderId = '62c940fc-99d0-47b5-a32d-3fa3a60dde42';
-const permissions = ['purchase.create', 'purchase.receive', 'inventory.view'];
+const permissions = ['purchase.create', 'purchase.view', 'purchase.receive', 'inventory.view'];
+// The menu follows the online site: purchase orders belong to the owner.
+const roles = ['Owner'];
 const snapshot = {
   baseline: { cursor: 1, items: [{ type: 'LocationChanged', key: locationId,
     payload: { locationId, currencyCode: 'PHP' } }] },
@@ -29,11 +31,19 @@ for (let index = 0; index < 800; index++) snapshot.products.push({
   baseUnitOfMeasureId: unitId, defaultPurchaseCost: 11, barcodes: [`FIXTURE-${index}`],
 });
 
+// The stock table's Available column, read from the product's own row.
+async function expectAvailable(page, quantity) {
+  const row = page.locator('#all-products').getByRole('row', { name: /Test rice/ });
+  await row.waitFor();
+  const shown = (await row.getByRole('cell').nth(1).innerText()).trim();
+  if (shown !== quantity) throw new Error(`Available stock shows ${shown}, expected ${quantity}.`);
+}
+
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
     const context = await browser.newContext();
-    await context.addInitScript(({ deviceId, locationId, userId, secondUserId, snapshot, permissions }) => {
+    await context.addInitScript(({ deviceId, locationId, userId, secondUserId, snapshot, permissions, roles }) => {
       const nativeFetch = window.fetch.bind(window);
       const json = body => new Response(JSON.stringify(body), { status: 200,
         headers: { 'Content-Type': 'application/json' } });
@@ -49,11 +59,11 @@ for (let index = 0; index < 800; index++) snapshot.products.push({
         if (path.endsWith('/login')) {
           const signedInId = JSON.parse(options.body).userName === 'pilot2' ? secondUserId : userId;
           localStorage.setItem('pwa-smoke-online-user', signedInId);
-          return json({ user: { userId: signedInId, displayName: signedInId === userId ? 'Pilot User' : 'Second User', permissions }, deviceId, locationId });
+          return json({ user: { userId: signedInId, displayName: signedInId === userId ? 'Pilot User' : 'Second User', permissions, roles }, deviceId, locationId });
         }
         if (path.endsWith('/me')) {
           const signedInId = localStorage.getItem('pwa-smoke-online-user') || userId;
-          return json({ user: { userId: signedInId, displayName: signedInId === userId ? 'Pilot User' : 'Second User', permissions }, deviceId, locationId });
+          return json({ user: { userId: signedInId, displayName: signedInId === userId ? 'Pilot User' : 'Second User', permissions, roles }, deviceId, locationId });
         }
         if (path.endsWith('/snapshot')) return json(snapshot);
         if (path.endsWith('/pull')) return json({ nextCursor: 1, changes: [], errorCode: null });
@@ -67,7 +77,7 @@ for (let index = 0; index < 800; index++) snapshot.products.push({
         }
         return new Response(null, { status: 404 });
       };
-    }, { deviceId, locationId, userId, secondUserId, snapshot, permissions });
+    }, { deviceId, locationId, userId, secondUserId, snapshot, permissions, roles });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -88,10 +98,10 @@ for (let index = 0; index < 800; index++) snapshot.products.push({
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
     await page.getByRole('button', { name: 'Open workspace' }).click();
-    await page.getByRole('heading', { name: /Welcome, Pilot User/ }).waitFor();
+    await page.getByRole('heading', { name: /^Good (morning|afternoon|evening), Pilot$/ }).waitFor();
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Purchase orders' }).click();
     await page.getByRole('heading', { name: 'Purchase orders' }).waitFor();
-    await page.getByRole('button', { name: '+ New purchase order' }).click();
+    await page.getByRole('button', { name: /New purchase order/ }).click();
     await page.getByLabel('Supplier name').fill('Pilot Supplier');
     await page.getByLabel('Search catalog').fill('rice');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -111,7 +121,7 @@ for (let index = 0; index < 800; index++) snapshot.products.push({
     await page.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
     await page.getByRole('button', { name: 'Open workspace' }).click();
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Stock levels' }).click();
-    await page.getByText('Available 12').waitFor();
+    await expectAvailable(page, '12');
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: /Pending work/ }).click();
     await page.getByText('Saved on device', { exact: true }).first().waitFor();
     await context.setOffline(false);
@@ -154,7 +164,7 @@ for (let index = 0; index < 800; index++) snapshot.products.push({
     const queueInTab = async (tab, supplier) => {
       await tab.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Purchase orders' }).click();
       await tab.getByRole('heading', { name: 'Purchase orders' }).waitFor();
-      const newOrder = tab.getByRole('button', { name: '+ New purchase order' });
+      const newOrder = tab.getByRole('button', { name: /New purchase order/ });
       if (await newOrder.isVisible()) await newOrder.click();
       else await tab.getByRole('heading', { name: 'New purchase order' }).waitFor();
       await tab.getByLabel('Supplier name').fill(supplier);
@@ -193,14 +203,14 @@ for (let index = 0; index < 800; index++) snapshot.products.push({
     await page.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
     await page.getByRole('button', { name: 'Open workspace' }).click();
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Goods receiving' }).click();
-    if (await page.getByLabel('Arrived', { exact: true }).inputValue() !== '1')
+    if (await page.getByLabel('Arrived quantity for Test rice', { exact: true }).inputValue() !== '1')
       throw new Error('Receiving quantity did not survive an offline reload.');
     if (await page.getByLabel('Description', { exact: true }).inputValue() !== 'Unexpected box')
       throw new Error('Quarantine detail did not survive an offline reload.');
     await page.getByRole('button', { name: 'Queue receiving count' }).click();
     await page.getByText('Count saved on device. Stock remains pending server confirmation.', { exact: true }).waitFor();
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Stock levels' }).click();
-    await page.getByText('Available 12').waitFor();
+    await expectAvailable(page, '12');
     if (errors.length) throw new Error(errors.join('; '));
     console.log('Published PWA workflow passed: offline unlock, inventory, draft, receiving/quarantine reload, idempotent retry, employee separation and two tabs.');
   } finally { await browser.close(); }

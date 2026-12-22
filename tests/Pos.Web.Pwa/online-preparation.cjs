@@ -17,8 +17,6 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
       throw new Error('Enrollment code appeared before a successful login.');
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('account-password');
-    await page.getByRole('button', { name: 'Choose work location' }).click();
-    await page.getByLabel(/PILOT Pilot store/).check();
     await page.getByRole('button', { name: 'Open workspace' }).click();
     const setup = page.locator('.offline-setup-dialog');
     await setup.waitFor();
@@ -61,7 +59,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('account-password');
     await page.getByRole('button', { name: 'Open workspace' }).click();
-    await page.getByRole('heading', { name: 'Welcome, Pilot User' }).waitFor();
+    await page.getByRole('heading', { name: /^Good (morning|afternoon|evening), Pilot$/ }).waitFor();
     await page.evaluate(() => localStorage.removeItem('vaultflow-app-installed'));
     await context.setOffline(false);
     await page.goto(origin + '/login');
@@ -71,8 +69,6 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
       throw new Error('Enrollment was requested again for an enrolled installation.');
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('account-password');
-    await page.getByRole('button', { name: 'Choose work location' }).click();
-    await page.getByLabel(/PILOT Pilot store/).check();
     await page.getByRole('button', { name: 'Open workspace' }).click();
     const secondBanner = page.locator('.offline-ready-banner');
     try {
@@ -91,8 +87,6 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await onlineOnly.waitForTimeout(1000);
     await onlineOnly.getByLabel('Username or email').fill('pilot');
     await onlineOnly.getByLabel('Password', { exact: true }).fill('account-password');
-    await onlineOnly.getByRole('button', { name: 'Choose work location' }).click();
-    await onlineOnly.getByLabel(/PILOT Pilot store/).check();
     await onlineOnly.getByRole('button', { name: 'Open workspace' }).click();
     const overlay = onlineOnly.locator('.offline-setup-backdrop');
     await overlay.waitFor();
@@ -107,8 +101,19 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await onlineOnly.getByRole('dialog', { name: 'Set up offline access' })
       .getByRole('button', { name: 'Continue online without enrolling' }).click();
     await onlineOnly.waitForURL(origin + '/');
+    // Declining is remembered: the next sign-in goes straight to the workspace.
+    await onlineOnly.getByRole('button', { name: 'Sign out' }).click();
+    await onlineOnly.getByRole('heading', { name: 'Welcome back' }).waitFor();
+    await onlineOnly.waitForTimeout(1000);
+    await onlineOnly.getByLabel('Username or email').fill('pilot');
+    await onlineOnly.getByLabel('Password', { exact: true }).fill('account-password');
+    await onlineOnly.getByRole('button', { name: 'Open workspace' }).click();
+    await Promise.race([
+      onlineOnly.waitForURL(origin + '/'),
+      overlay.waitFor().then(() => { throw new Error('Offline setup was offered again after it was declined.'); }),
+    ]);
     await onlineOnlyContext.close();
-    console.log('Online preparation passed: enrollment required once, account unlocked offline, later sign-in refreshed the saved profile.');
+    console.log('Online preparation passed: enrollment required once, account unlocked offline, later sign-in refreshed the saved profile, declining is remembered.');
   } finally {
     await browser.close();
   }

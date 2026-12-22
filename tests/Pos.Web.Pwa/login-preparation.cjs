@@ -91,7 +91,7 @@ const snapshot = {
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('account-password');
     await page.getByRole('button', { name: 'Open workspace' }).click();
-    await page.getByRole('heading', { name: 'Welcome, Pilot Employee' }).waitFor();
+    await page.getByRole('heading', { name: /^Good (morning|afternoon|evening), Pilot$/ }).waitFor();
     console.log('Preparation passed: legacy PIN migrated, saved work retained, account password unlocks at /login.');
   } finally {
     await browser.close();
