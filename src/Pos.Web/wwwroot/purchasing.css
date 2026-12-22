@@ -179,9 +179,7 @@
 .pn-card-head{display:flex;align-items:flex-start;gap:11px;margin-bottom:14px}
 .pn-num{width:32px;height:32px;border-radius:10px;background:#e5f2e9;color:#2a7050;display:grid;place-items:center;font-weight:800;font-size:.72rem;flex:0 0 auto}
 .pn-card-head-main{flex:1;min-width:0}
-.pn-eyebrow{font-size:.72rem;font-weight:800;color:#5d896c;text-transform:uppercase;letter-spacing:.115em;margin:1px 0 3px}
 .pn-card h2{font-size:16px;line-height:1.2;letter-spacing:-.35px;font-weight:800;margin:0}
-.pn-card-sub{font-size:.72rem;color:#78877d;margin:6px 0 0;line-height:1.45}
 .pn-chip{background:#f1f5f1;border-radius:99px;padding:6px 9px;color:#647a6a;font-size:.72rem;font-weight:700;white-space:nowrap}
 .pn-toggle{border:1px solid #d7e4d9;background:#f5f9f5;color:#2a6c4c;border-radius:8px;font-size:.72rem;font-weight:800;padding:8px 11px;min-height:33px;white-space:nowrap}
 
@@ -213,9 +211,6 @@
 .pn .camera-scanner{margin:0;flex:0 0 auto}
 .pn .camera-open{height:46px;border:1px solid #1d6548;background:#1c6246;color:#fff;border-radius:10px;padding:0 14px;font-size:12px;font-weight:790}
 .pn .camera-open:disabled{opacity:.5}
-/* The live camera needs the whole width, not the slot its button sat in. */
-.pn-search-row:has(.camera-panel){flex-wrap:wrap}
-.pn .camera-scanner:has(.camera-panel){flex:1 1 100%}
 .pn-scan-hint{font-size:.72rem;color:#7b8d7f;line-height:1.5;margin:9px 0 0}
 .pn-filterline{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;padding-bottom:12px;border-bottom:1px solid #ecf0eb}
 .pn-filtercopy{font-size:.72rem;color:#596e5f;line-height:1.4;margin:0}

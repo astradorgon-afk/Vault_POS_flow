@@ -1,0 +1,68 @@
+/* The camera scanner, shared by the web console and the offline workspace.
+   A card on a computer, the whole screen on a phone. */
+.scan-dialog { width: min(30rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100dvh - 2rem); margin: auto; padding: 0; border: 0; border-radius: 18px; background: #fff; color: #17382d; font: 400 .9rem/1.4 'DM Sans', sans-serif; text-align: left; box-shadow: 0 24px 70px rgba(10, 30, 20, .35); overflow: hidden; outline: 0; }
+.scan-dialog::backdrop { background: rgba(10, 25, 18, .6); }
+.scan-sheet, .scan-sheet * { box-sizing: border-box; }
+.scan-sheet { display: flex; flex-direction: column; max-height: inherit; }
+.scan-sheet button { cursor: pointer; }
+.scan-sheet button:disabled { opacity: .45; cursor: default; }
+
+.scan-head { display: flex; align-items: center; gap: .6rem; padding: .55rem .55rem .55rem 1rem; }
+.scan-head > svg { flex: none; width: 21px; height: 21px; color: #1e6848; }
+/* Two lines: the size at the end of a name is often what tells two products apart. */
+.scan-head strong { flex: 1; min-width: 0; display: -webkit-box; overflow: hidden; font-size: 1rem; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.scan-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: #365946; }
+.scan-icon:hover { background: #edf5ef; }
+.scan-icon svg { width: 20px; height: 20px; }
+
+.scan-view { position: relative; flex: 1 1 auto; min-height: 9rem; aspect-ratio: 4 / 3; overflow: hidden; background: #12221a; color: #fff; }
+.scan-view video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan-aim { position: absolute; inset: 0; width: min(78%, 22rem); height: min(46%, 11rem); margin: auto; border: 3px solid rgba(255, 255, 255, .9); border-radius: 16px; box-shadow: 0 0 0 100vmax rgba(8, 20, 14, .38); pointer-events: none; }
+.scan-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; }
+.scan-problem { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem; padding: 1.2rem; background: #12221a; text-align: center; }
+.scan-problem > svg { width: 34px; height: 34px; opacity: .6; }
+.scan-problem p { max-width: 20rem; margin: 0; }
+.scan-problem button { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: 0 1rem; border: 1px solid rgba(255, 255, 255, .5); border-radius: 10px; background: none; color: #fff; font: inherit; font-weight: 700; }
+.scan-problem button svg { width: 17px; height: 17px; }
+
+.scan-tools { position: absolute; right: .6rem; bottom: .6rem; left: .6rem; display: flex; align-items: center; justify-content: center; gap: .5rem; }
+.scan-tool { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(8, 20, 14, .62); color: #fff; font: 700 1.2rem/1 'DM Sans', sans-serif; }
+.scan-tool.is-on { background: #fff; color: #174f37; }
+.scan-tool svg { width: 21px; height: 21px; }
+.scan-zoom { display: flex; align-items: center; border-radius: 99px; background: rgba(8, 20, 14, .62); }
+.scan-zoom .scan-tool { background: none; }
+.scan-zoom span { min-width: 2.4rem; text-align: center; font-size: .82rem; font-weight: 700; }
+.scan-tools select { min-width: 0; max-width: 11rem; min-height: 44px; padding: 0 .7rem; border: 0; border-radius: 99px; background: rgba(8, 20, 14, .62); color: #fff; font: 600 .82rem 'DM Sans', sans-serif; text-overflow: ellipsis; }
+.scan-tools option { background: #fff; color: #17382d; }
+
+.scan-foot { display: grid; gap: .65rem; padding: .8rem 1rem 1rem; }
+/* Three lines are always kept, so a longer result never makes the camera jump. */
+.scan-result { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.9rem; color: #5d6f65; }
+.scan-result p { margin: 0; overflow-wrap: anywhere; }
+.scan-result.is-done p { color: #17382d; font-weight: 700; }
+.scan-result.is-problem p { color: #a32f30; font-weight: 700; }
+.scan-again { flex: none; display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .8rem; border: 1px solid #9db8a6; border-radius: 10px; background: #fff; color: #174f37; font: 700 .85rem 'DM Sans', sans-serif; }
+.scan-again svg { width: 16px; height: 16px; }
+.scan-type { display: flex; gap: .5rem; }
+/* 16px, or an iPhone zooms the page when the field is tapped. */
+.scan-type input { flex: 1; min-width: 0; height: 46px; padding: 0 .8rem; border: 1px solid #c5d4ca; border-radius: 10px; background: #fff; color: #17382d; font: 500 1rem 'DM Sans', sans-serif; }
+.scan-type button { flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 10px; background: #1e6848; color: #fff; }
+.scan-type button svg { width: 20px; height: 20px; }
+
+@media (max-width: 640px), (max-height: 500px) {
+    .scan-dialog { width: 100%; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
+    .scan-sheet { height: 100%; padding-top: env(safe-area-inset-top); }
+    .scan-view { aspect-ratio: auto; }
+    .scan-foot { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+}
+
+/* A phone on its side: the camera on the left, the rest beside it. */
+@media (max-height: 500px) and (orientation: landscape) {
+    .scan-sheet { display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(15rem, 40%); padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+    .scan-view { grid-area: 1 / 1 / 3 / 2; min-height: 0; }
+    .scan-head { grid-area: 1 / 2; }
+    .scan-foot { grid-area: 2 / 2; align-content: end; }
+}
+
+/* The page behind an open scanner stays where it was. */
+:root:has(.scan-dialog[open]) { overflow: hidden; }

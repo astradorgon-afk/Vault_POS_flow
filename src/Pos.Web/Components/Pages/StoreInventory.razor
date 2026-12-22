@@ -87,10 +87,10 @@ else if (report is not null)
     <section class="qr-card qr-results" id="all-products">
         <header class="qr-results-head sk-table-head">
             <h2 tabindex="-1" @ref="tableHeading">All products <small>@visible.Count of @report.Products.Count</small></h2>
+            <CameraScanner CloseAfterScan />
         </header>
 
         <ScanTarget OnScan="OnScannedAsync" />
-        <CameraScanner />
         <div class="sk-toolbar" role="search" aria-label="Find products">
             <input class="sk-search" type="search" placeholder="Search name, SKU or category" aria-label="Search products"
                    @bind="search" @bind:event="oninput" @bind:after="FirstPage" @onkeydown="OnSearchKey" />

@@ -88,7 +88,7 @@ else if (order is { } o)
     {
         case "Draft":
             <section class="qr-card po-card po-action">
-                <div><h2>This order is a draft</h2><p>@(SkipsApproval ? "Nothing happens until you take it to the sending step." : "Nothing happens until it is sent for approval.")</p></div>
+                <div><h2>Draft</h2></div>
                 <div class="po-buttons">
                     @if (confirmDiscard)
                     {
@@ -157,7 +157,7 @@ else if (order is { } o)
 
         case "Approved" when Can("purchase.approve"):
             <section class="qr-card po-card po-action">
-                <div><h2>@(SkipsApproval ? "Ready — send it to the supplier" : "Approved — send it to the supplier")</h2><p>Print the list to hand or read out to @SupplierName, or send it by e-mail or phone. Mark it as sent so the warehouse can receive it.</p></div>
+                <div><h2>Send it to the supplier</h2><p>Print, e-mail or phone it to @SupplierName, then mark it as sent.</p></div>
                 <div class="po-buttons">
                     <WorkflowPrintButton Document="@BuildPrintReceipt(o)" ButtonLabel="Print order list" />
                     <button type="button" class="po-btn primary" disabled="@busy" @onclick="SendAsync">Mark as sent to supplier</button>
@@ -168,7 +168,7 @@ else if (order is { } o)
         case "Ordered" or "PartiallyReceived" when Can("purchase.receive"):
             <section class="qr-card po-card order-next">
                 <div><span class="order-eyebrow">Next step · receiving</span><h2>@(o.Status == "PartiallyReceived" ? "Waiting for the remaining goods" : "Waiting for delivery")</h2>
-                    <p>Expected @ExpectedDate.ToLowerInvariant(). Record only the goods that physically arrive at @LocationName(o.DestinationLocationId).</p>
+                    <p>Expected @ExpectedDate.ToLowerInvariant(). Record only what physically arrives.</p>
                     @if (!ReceivingDateAllowed)
                     {
                         <p class="receiving-date-note">Receiving is available after the order is sent. Check the order date if it is in the future.</p>
@@ -185,7 +185,7 @@ else if (order is { } o)
 
         case "FullyReceived":
             <section class="qr-card po-card order-next received">
-                <div><span class="order-eyebrow">Delivery complete</span><h2>All ordered goods have been received</h2><p>Review the delivery records below. Closing completes the purchasing record; inventory inspection is handled separately.</p></div>
+                <div><h2>All received</h2><p>Closing completes the order record.</p></div>
                 @if (Can("purchase.approve"))
                 {
                     <button type="button" class="po-btn primary" disabled="@busy" @onclick="CloseAsync">Close purchase order</button>
@@ -302,7 +302,7 @@ else if (order is { } o)
                      tabindex="-1" @onkeydown="OnSentDialogKey">
                 <span class="order-eyebrow">Sent to supplier</span>
                 <h2 id="sent-title">@PurchasingText.OrderName(o.Number) is with @SupplierName</h2>
-                <p>Nothing more is needed here until the goods arrive — come back to this order to record the delivery. If it was handed over the counter and is already here, receive it now.</p>
+                <p>Come back when the goods arrive, or receive them now if they are here.</p>
                 @* The default sits on the right, where this page puts the
                    button it expects to be pressed. *@
                 <div class="sent-actions">
@@ -341,7 +341,7 @@ else if (order is { } o)
             </div>
 
             <ScanTarget OnScan="OnScannedAsync" Enabled="@(!busy)" />
-            <CameraScanner Enabled="@(!busy)" />
+            <CameraScanner Enabled="@(!busy)" Result="@scanNote" />
             <p class="po-scan-hint">▥ @(scanNote ?? "Scan items as you unpack: each scan counts one more of that product.")</p>
             @if (quarantineLines.Count > 0)
             {

@@ -1,74 +1,123 @@
+@* The camera scanner. It opens over the page as a modal, full screen on a phone,
+   so the page underneath never moves. A code can also be typed in it, for a
+   damaged label or a camera that will not start. *@
 @using Pos.Shared.Scanning
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject ScanRouter Router
 
-<div class="camera-scanner">
-    @if (!cameraOpen)
-    {
-        <button type="button" class="camera-open" disabled="@(!Enabled)" @onclick="OpenCameraAsync">Scan with camera</button>
-    }
-    else
-    {
-        <div class="camera-panel">
-            <div class="camera-panel-head">
-                <strong>Camera barcode scanner</strong>
-                <button type="button" @onclick="CloseCameraAsync">Stop camera</button>
-            </div>
-            <video @ref="videoElement" autoplay muted playsinline aria-label="Live camera view for barcode scanning"></video>
-            <p role="status">@(starting ? "Starting camera…" : lastCode is null ? "Hold the full barcode steady and close enough to fill the view. Avoid glare." : $"Scanned {lastCode}. Show a different barcode or choose Scan same again.")</p>
-            @if (!starting && (cameras.Count > 1 || canTorch || CanZoom))
-            {
-                <div class="camera-tools">
-                    @if (cameras.Count > 1)
-                    {
-                        <label>Camera
-                            <select value="@selectedDeviceId" @onchange="ChangeCameraAsync">
+@if (ShowButton)
+{
+    <div class="camera-scanner">
+        <button type="button" class="camera-open" disabled="@(!Enabled)" @onclick="() => Open()"><AppIcon Name="camera" /> Scan</button>
+    </div>
+}
+
+@if (open)
+{
+    <dialog class="scan-dialog" tabindex="-1" aria-label="Scan a barcode" @ref="dialogElement"
+            @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+        <div class="scan-sheet">
+            <header class="scan-head">
+                <AppIcon Name="barcode" />
+                <strong>@(subject ?? "Scan")</strong>
+                <button type="button" class="scan-icon" data-scan-close title="Close" aria-label="Close scanner"><AppIcon Name="close" /></button>
+            </header>
+
+            <div class="scan-view">
+                <video @ref="videoElement" autoplay muted playsinline aria-label="Live camera view for barcode scanning"></video>
+                @if (cameraError is not null)
+                {
+                    <div class="scan-problem" role="alert">
+                        <AppIcon Name="camera" />
+                        <p>@cameraError</p>
+                        <button type="button" @onclick="RetryAsync"><AppIcon Name="refresh" /> Try again</button>
+                    </div>
+                }
+                else if (starting)
+                {
+                    <p class="scan-wait" role="status">Starting camera…</p>
+                }
+                else
+                {
+                    <span class="scan-aim" aria-hidden="true"></span>
+                    <div class="scan-tools">
+                        @if (canTorch)
+                        {
+                            <button type="button" class="scan-tool @(torchOn ? "is-on" : null)" title="Light" aria-label="Light"
+                                    aria-pressed="@(torchOn ? "true" : "false")" @onclick="ToggleTorchAsync"><AppIcon Name="light" /></button>
+                        }
+                        @if (CanZoom)
+                        {
+                            <div class="scan-zoom" role="group" aria-label="Camera zoom">
+                                <button type="button" class="scan-tool" aria-label="Zoom out" disabled="@(zoom <= minZoom)" @onclick="() => ChangeZoomAsync(-1)">−</button>
+                                <span>@zoom?.ToString("0.#")×</span>
+                                <button type="button" class="scan-tool" aria-label="Zoom in" disabled="@(zoom >= maxZoom)" @onclick="() => ChangeZoomAsync(1)">+</button>
+                            </div>
+                        }
+                        @if (cameras.Count > 1)
+                        {
+                            <select aria-label="Camera" title="Camera" value="@selectedDeviceId" @onchange="ChangeCameraAsync">
                                 @foreach (CameraDevice camera in cameras)
                                 {
                                     <option value="@camera.Id">@camera.Label</option>
                                 }
                             </select>
-                        </label>
-                    }
-                    @if (canTorch)
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="scan-foot">
+                <div class="scan-result @(notice is not null ? "is-problem" : lastCode is not null ? "is-done" : null)">
+                    <p role="status">@ResultText</p>
+                    @if (lastCode is not null && !starting && cameraError is null)
                     {
-                        <button type="button" @onclick="ToggleTorchAsync">@(torchOn ? "Turn light off" : "Turn light on")</button>
-                    }
-                    @if (CanZoom)
-                    {
-                        <div class="camera-zoom" aria-label="Camera zoom">
-                            <button type="button" aria-label="Zoom out" disabled="@(zoom <= minZoom)" @onclick="() => ChangeZoomAsync(-1)">−</button>
-                            <span>@zoom?.ToString("0.#")×</span>
-                            <button type="button" aria-label="Zoom in" disabled="@(zoom >= maxZoom)" @onclick="() => ChangeZoomAsync(1)">+</button>
-                        </div>
+                        <button type="button" class="scan-again" @onclick="ScanSameAgainAsync"><AppIcon Name="refresh" /> Same again</button>
                     }
                 </div>
-            }
-            @if (lastCode is not null)
-            {
-                <button type="button" class="camera-repeat" @onclick="ScanSameAgainAsync">Scan same again</button>
-            }
+                <div class="scan-type">
+                    <input type="text" inputmode="numeric" autocomplete="off" placeholder="Or type the barcode" aria-label="Barcode"
+                           @bind="typed" @bind:event="oninput" @onkeydown="OnTypedKeyAsync" />
+                    <button type="button" title="Use this barcode" aria-label="Use this barcode"
+                            disabled="@(sending || string.IsNullOrWhiteSpace(typed))" @onclick="SubmitTypedAsync"><AppIcon Name="check" /></button>
+                </div>
+            </div>
         </div>
-    }
-    @if (error is not null)
-    {
-        <p class="camera-error" role="alert">@error</p>
-    }
-</div>
+    </dialog>
+}
 
 @code {
+    /// <summary>Gets or sets whether the page can take a scan. Turning it off closes the scanner.</summary>
     [Parameter]
     public bool Enabled { get; set; } = true;
 
+    /// <summary>Gets or sets whether to show the Scan button. Without it, the page opens the scanner itself.</summary>
+    [Parameter]
+    public bool ShowButton { get; set; } = true;
+
+    /// <summary>Gets or sets whether one scan is all the page needs, as when looking a product up.</summary>
+    [Parameter]
+    public bool CloseAfterScan { get; set; }
+
+    /// <summary>Gets or sets what the page did with the latest scan, shown under the camera.</summary>
+    [Parameter]
+    public string? Result { get; set; }
+
+    private ElementReference dialogElement;
     private ElementReference videoElement;
     private IJSObjectReference? module;
     private DotNetObjectReference<CameraScanner>? self;
-    private bool cameraOpen;
+    private bool open;
     private bool starting;
     private bool pendingStart;
+    private bool sending;
+    private int opening;
+    private string? subject;
+    private string typed = string.Empty;
     private string? lastCode;
-    private string? error;
+    private string? cameraError;
+    private string? notice;
     private readonly List<CameraDevice> cameras = [];
     private string? selectedDeviceId;
     private bool canTorch;
@@ -78,54 +127,102 @@
     private double? zoom;
     private bool CanZoom => minZoom is not null && maxZoom > minZoom && zoom is not null;
 
-    protected override async Task OnParametersSetAsync()
+    private string ResultText => notice
+        ?? (lastCode is null ? cameraError is null ? "Hold the barcode steady, close up." : "You can type the barcode instead." : Result ?? $"Scanned {lastCode}");
+
+    /// <summary>Opens the scanner.</summary>
+    /// <param name="title">What is being scanned, such as the product's name.</param>
+    public void Open(string? title = null)
     {
-        if (!Enabled && cameraOpen)
+        if (!Enabled || open)
         {
-            await CloseCameraAsync();
+            return;
+        }
+
+        subject = title;
+        typed = string.Empty;
+        lastCode = null;
+        cameraError = null;
+        notice = null;
+        selectedDeviceId = null;
+        opening++;
+        open = true;
+        starting = true;
+        pendingStart = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Called by the page script when the person closes the scanner.</summary>
+    [JSInvokable]
+    public void OnScannerClosed()
+    {
+        if (open)
+        {
+            Reset();
+            StateHasChanged();
         }
     }
 
-    private Task OpenCameraAsync()
+    protected override async Task OnParametersSetAsync()
     {
-        if (!Enabled)
+        if (!Enabled && open)
         {
-            return Task.CompletedTask;
+            await CloseAsync();
         }
-
-        error = null;
-        lastCode = null;
-        selectedDeviceId = null;
-        cameraOpen = true;
-        starting = true;
-        pendingStart = true;
-        return Task.CompletedTask;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!cameraOpen || !pendingStart)
+        if (!open || !pendingStart)
         {
             return;
         }
 
         pendingStart = false;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/camera-scanner.js?v=7");
+            self ??= DotNetObjectReference.Create(this);
+            if (!open)
+            {
+                return;
+            }
+
+            await module.InvokeVoidAsync("openDialog", dialogElement, videoElement, self);
+        }
+        catch (JSException)
+        {
+            Reset();
+            StateHasChanged();
+            return;
+        }
+        catch (JSDisconnectedException)
+        {
+            return;
+        }
+
         await StartCameraAsync();
     }
 
     private async Task StartCameraAsync()
     {
+        if (module is null || !open)
+        {
+            return;
+        }
+
+        // Closing and opening again can overtake a camera still asking permission.
+        int mine = opening;
         try
         {
-            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/camera-scanner.js?v=6");
-            self ??= DotNetObjectReference.Create(this);
             CameraStartResult result = await module.InvokeAsync<CameraStartResult>("start", videoElement, self, selectedDeviceId);
-            if (result.Error is not null)
+            if (!open || mine != opening)
             {
-                error = result.Error;
-                cameraOpen = false;
+                return;
             }
-            else
+
+            cameraError = result.Error;
+            if (result.Error is null)
             {
                 cameras.Clear();
                 cameras.AddRange(result.Cameras);
@@ -139,51 +236,80 @@
         }
         catch (JSException)
         {
-            error = "The camera could not start. Check camera permission and try again.";
-            cameraOpen = false;
+            cameraError = "The camera could not start. Check camera permission and try again.";
         }
         catch (JSDisconnectedException)
         {
-            cameraOpen = false;
+            return;
         }
-        finally
-        {
-            starting = false;
-            await InvokeAsync(StateHasChanged);
-        }
+
+        starting = false;
+        StateHasChanged();
+    }
+
+    private Task RetryAsync()
+    {
+        cameraError = null;
+        selectedDeviceId = null;
+        starting = true;
+        return StartCameraAsync();
     }
 
     [JSInvokable]
-    public async Task OnCameraBarcode(string raw)
+    public Task OnCameraBarcode(string raw) => InvokeAsync(() => TakeAsync(raw, ScanSource.Camera));
+
+    private Task OnTypedKeyAsync(KeyboardEventArgs e)
+        => e.Key == "Enter" ? SubmitTypedAsync() : Task.CompletedTask;
+
+    private async Task SubmitTypedAsync()
     {
-        if (!cameraOpen || !Enabled)
+        if (sending)
         {
             return;
         }
 
+        string code = typed;
+        typed = string.Empty;
+        sending = true;
+        try
+        {
+            await TakeAsync(code, ScanSource.Simulated);
+        }
+        finally
+        {
+            sending = false;
+        }
+    }
+
+    private async Task TakeAsync(string raw, ScanSource source)
+    {
         string code = BarcodeText.Clean(raw);
-        if (code.Length == 0)
+        if (!open || !Enabled || code.Length == 0)
         {
             return;
         }
 
-        bool claimed = await Router.DispatchAsync(new BarcodeScan(code, ScanSource.Camera, DateTimeOffset.UtcNow));
-        lastCode = code;
-        if (!claimed)
+        bool claimed = await Router.DispatchAsync(new BarcodeScan(code, source, DateTimeOffset.UtcNow));
+
+        // The page may have closed the scanner, to ask about an unknown product say.
+        if (!open)
         {
-            error = "No product field is ready for this scan.";
-        }
-        else
-        {
-            error = null;
+            return;
         }
 
-        await InvokeAsync(StateHasChanged);
+        lastCode = code;
+        notice = claimed ? null : "This page is not taking scans right now.";
+        if (claimed && CloseAfterScan)
+        {
+            await CloseAsync();
+        }
+
+        StateHasChanged();
     }
 
     private async Task ScanSameAgainAsync()
     {
-        if (module is null || !cameraOpen)
+        if (module is null || !open)
         {
             return;
         }
@@ -194,7 +320,7 @@
 
     private async Task ChangeCameraAsync(ChangeEventArgs change)
     {
-        if (module is null || !cameraOpen || starting || change.Value is not string deviceId)
+        if (module is null || !open || starting || change.Value is not string deviceId)
         {
             return;
         }
@@ -202,13 +328,13 @@
         selectedDeviceId = deviceId;
         starting = true;
         lastCode = null;
-        error = null;
+        notice = null;
         await StartCameraAsync();
     }
 
     private async Task ToggleTorchAsync()
     {
-        if (module is null || !cameraOpen)
+        if (module is null || !open)
         {
             return;
         }
@@ -217,17 +343,17 @@
         if (await module.InvokeAsync<bool>("setTorch", videoElement, enabled))
         {
             torchOn = enabled;
-            error = null;
+            notice = null;
         }
         else
         {
-            error = "This camera could not change its light setting.";
+            notice = "This camera could not change its light setting.";
         }
     }
 
     private async Task ChangeZoomAsync(int direction)
     {
-        if (module is null || !cameraOpen || !CanZoom)
+        if (module is null || !open || !CanZoom)
         {
             return;
         }
@@ -237,32 +363,49 @@
         if (actual is not null)
         {
             zoom = actual;
-            error = null;
+            notice = null;
         }
         else
         {
-            error = "This camera could not change its zoom setting.";
+            notice = "This camera could not change its zoom setting.";
         }
     }
 
-    private async Task CloseCameraAsync()
+    private async Task CloseAsync()
     {
-        if (module is not null)
+        if (!open)
         {
-            try
-            {
-                await module.InvokeVoidAsync("stop", videoElement);
-            }
-            catch (JSDisconnectedException)
-            {
-                // Navigation can disconnect the circuit while the camera closes.
-            }
+            return;
         }
 
-        cameraOpen = false;
+        Reset();
+        if (module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await module.InvokeVoidAsync("closeDialog", dialogElement, videoElement);
+        }
+        catch (JSDisconnectedException)
+        {
+            // Navigation can disconnect the circuit while the camera closes.
+        }
+        catch (JSException)
+        {
+            // The dialog already left the page; the script stops the camera itself.
+        }
+    }
+
+    private void Reset()
+    {
+        open = false;
         starting = false;
         pendingStart = false;
         lastCode = null;
+        cameraError = null;
+        notice = null;
         cameras.Clear();
         canTorch = false;
         torchOn = false;
@@ -271,7 +414,7 @@
 
     public async ValueTask DisposeAsync()
     {
-        await CloseCameraAsync();
+        await CloseAsync();
         if (module is not null)
         {
             try

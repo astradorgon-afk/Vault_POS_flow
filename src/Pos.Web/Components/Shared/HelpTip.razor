@@ -1,0 +1,21 @@
+@* A short explanation kept out of the way until it is asked for. The browser's
+   own popover opens it, so it works by tap, click and keyboard, closes on
+   Escape or a tap elsewhere, and needs no script. *@
+<span class="help-tip">
+    <button type="button" class="help-tip-button" popovertarget="@id" aria-label="@($"Help: {Topic}")" title="Help">
+        <AppIcon Name="help" />
+    </button>
+    <span id="@id" class="help-tip-panel" popover="auto" role="note">@ChildContent</span>
+</span>
+
+@code {
+    private readonly string id = $"help-{Guid.NewGuid():N}";
+
+    /// <summary>Gets or sets what the help is about, read out by screen readers.</summary>
+    [Parameter, EditorRequired]
+    public string Topic { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the explanation.</summary>
+    [Parameter, EditorRequired]
+    public RenderFragment? ChildContent { get; set; }
+}

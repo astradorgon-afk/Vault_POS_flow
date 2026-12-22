@@ -18,6 +18,8 @@ button {
 }
 button:hover:enabled { border-color: var(--forest-bright); background: var(--mint-soft); color: var(--forest); }
 button:disabled { opacity: .5; cursor: not-allowed; }
+.camera-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.camera-open svg { flex: none; width: 18px; height: 18px; }
 button.primary { border-color: var(--forest); background: var(--forest); color: #fff; }
 button.primary:hover:enabled { border-color: var(--forest-bright); background: var(--forest-bright); color: #fff; }
 
@@ -212,11 +214,6 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .notice { border-left: 3px solid var(--forest); background: var(--mint-soft); color: #2c4a3b; }
 .error { border-left: 3px solid var(--danger); background: #fff5f4; color: #7d3a33; }
 
-/* The camera stays dark so the viewfinder is the brightest thing on screen. */
-.camera-card { width: 100%; padding: 10px; border-radius: 13px; background: #143c2b; color: #fff; }
-.camera-card video { width: 100%; max-height: 260px; border-radius: 9px; }
-.camera-card .actions { margin: 8px 4px 4px; }
-.camera-card p { margin: 8px 4px; font-size: .82rem; }
 
 @media (max-width: 800px) {
     .form-grid { grid-template-columns: 1fr; }

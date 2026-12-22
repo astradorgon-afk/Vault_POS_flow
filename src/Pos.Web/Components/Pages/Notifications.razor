@@ -43,7 +43,7 @@
             <div class="nt-empty">
                 <span><AppIcon Name="check" /></span>
                 <h2>@(readFilter == ReadFilter.Unread ? "Nothing waiting for you." : "No notifications here.")</h2>
-                <p>@(HasNarrowing ? "Try a wider date range or clear the category filter." : readFilter == ReadFilter.Unread ? "Alerts you have read are kept under the Read tab." : "New alerts will appear here as work changes.")</p>
+                <p>@(HasNarrowing ? "Try a wider date range or clear the category filter." : readFilter == ReadFilter.Unread ? "Alerts you have read are kept under the Read tab." : "You're up to date.")</p>
                 @if (HasNarrowing)
                 {
                     <button type="button" @onclick="ClearFilters">Clear filters</button>

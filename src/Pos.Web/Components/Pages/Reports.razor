@@ -14,7 +14,7 @@
     <div class="report-pickers">
         <label><span>Location</span><select @bind="selectedLocationId" @bind:after="LoadReportAsync">@foreach (PosLocation location in ScopedLocations){<option value="@location.Id">@location.Code · @location.Name</option>}</select></label>
         <label><span>Business date</span><input type="date" @bind="selectedDate" @bind:after="LoadReportAsync" /></label>
-        <button type="button" @onclick="LoadReportAsync" disabled="@(!CanLoad || loading)">@(loading ? "Loading…" : "Refresh")</button>
+        <IconButton Icon="refresh" Label="Refresh" Busy="loading" Disabled="@(!CanLoad)" OnClick="LoadReportAsync" />
     </div>
 </header>
 
@@ -25,11 +25,11 @@
 
 @if (loading)
 {
-    <section class="report-empty" aria-live="polite"><span class="book-mark">VF</span><div><strong>Building the daily operations summary</strong><small>Reading transfers, restocks and stock movements.</small></div></section>
+    <section class="report-empty" aria-live="polite"><span class="book-mark">VF</span><div><strong>Building the daily operations summary</strong></div></section>
 }
 else if (report is null)
 {
-    <section class="report-empty"><span class="book-mark" aria-hidden="true">VF</span><div><strong>Choose a location and business date.</strong><small>The daily operations report covers transfers, restocks and stock movements for stores and the main warehouse.</small></div></section>
+    <section class="report-empty"><span class="book-mark" aria-hidden="true">VF</span><div><strong>Choose a location and business date.</strong></div></section>
 }
 else
 {
@@ -87,7 +87,6 @@ else
             <header>
                 <div>
                     <h2 id="recent-activity-title">Recent movements</h2>
-                    <p>Latest activity for this @(SelectedIsWarehouse ? "warehouse" : "store")</p>
                 </div>
                 @if (LocationActivity.Count > ActivityPreviewCount)
                 {

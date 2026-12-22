@@ -6,6 +6,7 @@
 @inject UserSession Session
 @inject NavigationManager Navigation
 @inject PageTrail Trail
+@inject PendingWork Work
 
 <PageTitle>@(IsStoreRestock ? "Restock request" : "Transfer") · VaultFlow</PageTitle>
 <div class="inventory-workflow web-workflow">
@@ -14,10 +15,13 @@
     <div class="tr-head-copy">
         <div class="tr-title-row">
             <h1 class="office-title">@(detail is null ? "Transfer" : string.IsNullOrWhiteSpace(detail.Transfer.Number) ? IsStoreRestock ? $"Restock request {TransferLabels.ShortId(TransferId)}" : $"Transfer {TransferLabels.ShortId(TransferId)}" : detail.Transfer.Number)</h1>
-            <span class="@StatusChipClass(detail?.Transfer.Status ?? "Draft")">@SplitWords(detail?.Transfer.Status ?? "Unknown")</span>
+            @if (detail is not null)
+            {
+                <StatusBadge Status="@detail.Transfer.Status" />
+            }
             @if (IsEmergency)
             {
-                <span class="status-chip sc-emergency">EMERGENCY — PENDING CENTRAL REVIEW</span>
+                <span class="status-chip sc-emergency">EMERGENCY</span>
             }
         </div>
     </div>
@@ -58,25 +62,22 @@ else
         <div class="transfer-route-stop"><span>Deliver to</span><strong>@DestinationCode</strong><small>@DestinationName</small></div>
     </section>
 
-    @if (detail.Transfer.DispatchedAtUtc is not null && detail.Transfer.ReceivedAtUtc is null)
+    @if (Status != "Cancelled")
     {
-        <section class="tr-notice" role="status">
-            <div class="tr-notice-row">
-                <span class="tr-notice-icon" aria-hidden="true">↗</span>
-                <div>
-                    <strong>@DispatchedNoticeTitle</strong>
-                    <p>The products are in transit. @(IsStoreRestock ? "Store staff" : "Destination staff") can record what arrived.</p>
-                </div>
-            </div>
-        </section>
+        <ol class="flow-steps" aria-label="Progress">
+            @foreach (FlowStep step in FlowSteps)
+            {
+                <li class="@step.State" aria-current="@(step.State == "is-now" ? "step" : null)">
+                    <span class="flow-dot"><AppIcon Name="@(step.State == "is-done" ? "check" : step.Icon)" /></span>
+                    <strong>@step.Label</strong>
+                </li>
+            }
+        </ol>
     }
 
-    @if (IsStoreRestock && Session.CanUseInventoryLocation(detail.Transfer.SourceLocationId) && !string.IsNullOrWhiteSpace(WarehouseStepMessage))
+    @if (WaitingOn is { } waitingOn)
     {
-        <section class="restock-warehouse-step" role="status">
-            <strong>@WarehouseStepTitle</strong>
-            <span>@WarehouseStepMessage</span>
-        </section>
+        <p class="flow-waiting" role="status"><AppIcon Name="clock" /> @waitingOn</p>
     }
 
     @if (!string.IsNullOrWhiteSpace(detail.ReviewNote))
@@ -84,124 +85,38 @@ else
         <div class="note-box"><span>Review note</span>@detail.ReviewNote</div>
     }
 
-    <section class="tr-section">
-        <div class="tr-section-title"><h2>Transfer overview</h2></div>
-        <div class="transfer-summary">
-            <div><span>Kind</span><strong>@KindLabel</strong></div>
-            <div><span>Mode</span><strong>@ModeLabel</strong></div>
-            <div><span>Value</span><strong>@Money(detail.Transfer.TotalValue)</strong></div>
-            <div><span>Lines</span><strong>@detail.Lines.Count</strong></div>
-            @if (detail.Transfer.DispatchedAtUtc is { } released)
-            {
-                <div><span>Released</span><strong>@released.InStoreTime().ToString("MMM d, yyyy · HH:mm", CultureInfo.InvariantCulture)</strong></div>
-            }
-            @if (detail.Transfer.DeliveryReceiptNumber is { } deliveryReceipt)
-            {
-                <div><span>Delivery receipt</span><strong>@deliveryReceipt</strong></div>
-            }
-        </div>
-    </section>
-
-    <section class="tr-section">
-        <div class="tr-section-title">
-            <h2>Items in transit</h2>
-            <span>@detail.Lines.Count line@(detail.Lines.Count == 1 ? "" : "s")</span>
-        </div>
-        <div class="line-item-cards">
-            @foreach (PosTransferLineView line in detail.Lines)
-            {
-                <article class="line-item">
-                    <div class="line-item-top">
-                        <div class="line-item-num">@line.LineNo.ToString("D2", CultureInfo.InvariantCulture)</div>
-                        <div class="line-item-name">
-                            <h3>@(line.ProductName ?? "Unknown product")</h3>
-                            @if (line.DiscrepancyState is { Length: > 0 })
-                            {
-                                <span class="status-chip sc-issue">@SplitWords(line.DiscrepancyState)</span>
-                            }
-                            else if (line.PickedQuantity == 0m)
-                            {
-                                <span class="status-chip sc-draft">not picked</span>
-                            }
-                            else if (line.ReceivedQuantity + line.DamagedQuantity >= line.PickedQuantity)
-                            {
-                                <span class="status-chip sc-received">accounted</span>
-                            }
-                            else
-                            {
-                                <span class="status-chip sc-dispatched">in transit</span>
-                            }
-                        </div>
-                    </div>
-                    <div class="line-quantities">
-                        <div><small>Requested</small><strong>@Quantity(line.RequestedQuantity)</strong></div>
-                        <div><small>Picked</small><strong>@Quantity(line.PickedQuantity)</strong></div>
-                        <div><small>Dispatched</small><strong>@(detail.Transfer.DispatchedAtUtc is null ? "—" : Quantity(line.PickedQuantity))</strong></div>
-                    </div>
-                    <div class="line-item-foot">
-                        <span>Received <b>@(line.ReceivedQuantity == 0m ? "—" : Quantity(line.ReceivedQuantity))</b></span>
-                        <span>Damaged <b>@(line.DamagedQuantity == 0m ? "—" : Quantity(line.DamagedQuantity))</b></span>
-                    </div>
-                </article>
-            }
-        </div>
-    </section>
-
     @if (ShowSubmit)
     {
         <section class="action-panel">
-            <div class="action-title"><strong>Submit for review</strong><span>The route owner approves the request before anything moves.</span></div>
+            <div class="action-title"><strong>Send for approval</strong></div>
             <div class="open-count-actions">
-                <button type="button" class="search-action" @onclick="SubmitAsync" disabled="@acting">@(acting ? "Submitting…" : "Submit transfer")</button>
+                <button type="button" class="search-action" @onclick="SubmitAsync" disabled="@acting"><AppIcon Name="send" /> @(acting ? "Sending…" : "Send")</button>
             </div>
         </section>
     }
 
-    @if (ShowReview)
+    @if (ShowDecide)
     {
         <section class="action-panel">
-            <div class="action-title"><strong>Start the review</strong><span>Mark the request as being examined; you can still reject it afterwards.</span></div>
-            <input type="text" class="reason-input" placeholder="Review note (optional)" @bind="reviewNote" />
-            <div class="open-count-actions">
-                <button type="button" class="search-action" @onclick="ReviewAsync" disabled="@acting">@(acting ? "Reviewing…" : "Mark under review")</button>
-            </div>
-        </section>
-    }
-
-    @if (ShowApprove)
-    {
-        <section class="action-panel">
-            <div class="action-title"><strong>Decide the request</strong><span>Approval moves it to picking; rejection sends it back.</span></div>
+            <div class="action-title title-line"><strong>Approve this request?</strong><HelpTip Topic="Deciding a request">Approving sends it to be picked. Rejecting returns it to a draft, and needs a reason.</HelpTip></div>
             @if (IsStoreRestock)
             {
                 <div class="restock-approval-lines">
                     @foreach (ApprovalRow row in approvalRows)
                     {
                         <div class="restock-approval-line" @key="row.LineNo">
-                            <div><strong>@row.ProductName</strong><small>Store requested @Quantity(row.Requested)</small></div>
-                            <label>Approve quantity
+                            <div><strong>@row.ProductName</strong><small>Asked for @Quantity(row.Requested)</small></div>
+                            <label>Approve
                                 <input type="number" min="0.001" step="0.001" value="@row.Approved" @onchange="(e) => OnApprovalQuantityChanged(row, e)" />
                             </label>
                         </div>
                     }
                 </div>
-                <p class="restock-approval-hint">Adjust quantities before approving. Each approved quantity must be greater than zero.</p>
             }
-            <input type="text" class="reason-input" placeholder="Approval note (optional)" @bind="approvalNote" />
+            <input type="text" class="reason-input" placeholder="Note (needed to reject)" aria-label="Note, needed to reject" maxlength="500" @bind="decisionNote" @bind:event="oninput" />
             <div class="open-count-actions">
-                <button type="button" class="search-action" @onclick="ApproveAsync" disabled="@(acting || (IsStoreRestock && !CanApproveQuantities))">Approve</button>
-                <button type="button" class="search-action danger" @onclick="RejectAsync" disabled="@acting">Reject with reason</button>
-            </div>
-        </section>
-    }
-
-    @if (ShowReject)
-    {
-        <section class="action-panel">
-            <div class="action-title"><strong>Reject the request</strong><span>A reason is required; the transfer returns to draft.</span></div>
-            <input type="text" class="reason-input" placeholder="Reason…" @bind="rejectionReason" />
-            <div class="open-count-actions">
-                <button type="button" class="search-action danger" @onclick="RejectAsync" disabled="@(acting || string.IsNullOrWhiteSpace(rejectionReason))">Reject</button>
+                <button type="button" class="search-action danger" @onclick="RejectAsync" disabled="@(acting || string.IsNullOrWhiteSpace(decisionNote))" title="@(string.IsNullOrWhiteSpace(decisionNote) ? "Write a reason first" : null)"><AppIcon Name="close" /> Reject</button>
+                <button type="button" class="search-action" @onclick="ApproveAsync" disabled="@(acting || (IsStoreRestock && !CanApproveQuantities))"><AppIcon Name="check" /> @(acting ? "Saving…" : "Approve")</button>
             </div>
         </section>
     }
@@ -217,21 +132,16 @@ else
             <div class="cs-card">
                 <div class="cs-card-head">
                     <div>
-                        <div class="cs-eyebrow">Warehouse pick</div>
-                        <h2>Pick the stock</h2>
-                        <p>Uncounted products stay at zero.</p>
+                        <div class="title-line"><h2>Pick</h2><HelpTip Topic="Picking">Count or scan what you take off the shelf. A line left at zero is not sent. Stock moves when you dispatch, not now. You record the pick once, so count every line first.</HelpTip></div>
                     </div>
                     <span class="cs-count">@PickedLines of @pickRows.Count</span>
                 </div>
 
                 <div class="cs-toolbar">
                     <button type="button" class="cs-btn" disabled="@acting" @onclick="PickAllRequested">
-                        <AppIcon Name="check" /> Pick all requested
+                        <AppIcon Name="check" /> Pick all
                     </button>
                 </div>
-                @* A wedge scanner types wherever focus is, so it needs no row. *@
-                <p class="cs-help">Handheld scanner? Click anywhere outside a field, then scan.</p>
-                <p class="cs-note">@(message is null ? "A line cannot be picked past what the store requested." : message)</p>
 
                 <ScanTarget OnScan="OnScannedAsync" />
 
@@ -275,9 +185,9 @@ else
                             </div>
 
                             <div class="cs-actions">
-                                <button type="button" class="cs-row-scan" @onclick="() => OpenScan(row.LineNo, row.ProductName)"
+                                <button type="button" class="cs-row-scan" data-opens-scanner @onclick="() => scanner?.Open(row.ProductName)"
                                         aria-label="Scan barcode for @row.ProductName">
-                                    <AppIcon Name="camera" /> Scan barcode
+                                    <AppIcon Name="camera" /> Scan
                                 </button>
                             </div>
                         </article>
@@ -291,24 +201,10 @@ else
                         <span class="cs-foot-fact">Still requested <strong>@Quantity(PickRemainingUnits)</strong></span>
                     </div>
                     <button type="button" class="cs-btn cs-primary" @onclick="BeginPickAsync" disabled="@(!CanPickNow || acting)">
-                        <AppIcon Name="check" /> @(acting ? "Accepting…" : "Accept request")
+                        <AppIcon Name="check" /> @(acting ? "Saving…" : "Finish picking")
                     </button>
                 </div>
 
-                <div class="cs-helper">
-                    <AppIcon Name="info" />
-                    Leave a line at zero when none of it was picked. Picking does not move stock — dispatch does.
-                </div>
-            </div>
-        </section>
-    }
-
-    @if (ShowReady)
-    {
-        <section class="action-panel">
-            <div class="action-title"><strong>Picking complete</strong><span>Once ready, the transfer can be dispatched and the ledger moves the stock.</span></div>
-            <div class="open-count-actions">
-                <button type="button" class="search-action" @onclick="ReadyAsync" disabled="@acting">@(acting ? "Marking…" : "Mark ready for dispatch")</button>
             </div>
         </section>
     }
@@ -316,9 +212,9 @@ else
     @if (ShowDispatch)
     {
         <section class="action-panel">
-            <div class="action-title"><strong>Dispatch</strong><span>Posts the movement to the ledger — the source's available stock drops and the goods go in transit.</span></div>
+            <div class="action-title title-line"><strong>Picked and ready to go</strong><HelpTip Topic="Dispatching">Dispatching takes the picked units out of available stock at the source and marks them on the way.</HelpTip></div>
             <div class="open-count-actions">
-                <button type="button" class="search-action" @onclick="BeginDispatchAsync" disabled="@acting">@(acting ? "Dispatching…" : "Dispatch transfer")</button>
+                <button type="button" class="search-action" @onclick="BeginDispatchAsync" disabled="@acting"><AppIcon Name="truck" /> @(acting ? "Dispatching…" : "Dispatch")</button>
             </div>
         </section>
     }
@@ -329,10 +225,10 @@ else
             <section class="owner-dispatch-dialog" role="alertdialog" aria-modal="true" aria-labelledby="owner-dispatch-title" tabindex="-1" @onclick:stopPropagation="true">
                 <span class="eyebrow">Owner confirmation</span>
                 <h2 id="owner-dispatch-title">Dispatch as owner?</h2>
-                <p>Dispatch is normally handled by Main Inventory staff. Continuing will mark this request as Dispatched, move its picked products out of main warehouse available stock, and record them as in transit to the destination store. Store staff will still need to record receipt.</p>
+                <p>Warehouse staff normally do this. It takes the picked units out of warehouse stock, under your name.</p>
                 <div class="open-count-actions owner-dispatch-actions">
                     <button type="button" class="search-action owner-dispatch-cancel" @onclick="CancelOwnerDispatch">Go back</button>
-                    <button type="button" class="search-action" @onclick="ConfirmOwnerDispatchAsync" disabled="@acting">Override and dispatch</button>
+                    <button type="button" class="search-action" @onclick="ConfirmOwnerDispatchAsync" disabled="@acting"><AppIcon Name="truck" /> Dispatch</button>
                 </div>
             </section>
         </div>
@@ -344,10 +240,10 @@ else
             <section class="owner-dispatch-dialog" role="alertdialog" aria-modal="true" aria-labelledby="owner-pick-title" tabindex="-1" @onclick:stopPropagation="true">
                 <span class="eyebrow">Owner confirmation</span>
                 <h2 id="owner-pick-title">Pick as owner?</h2>
-                <p>Picking is normally done by Main Inventory staff, off the shelf, counting as they go. Continuing will record these quantities as picked in your name and commit the warehouse to sending them. Nothing moves yet — dispatch does that — but these are the numbers the store will be told to expect.</p>
+                <p>Warehouse staff normally do this. These become the quantities the store is told to expect, under your name.</p>
                 <div class="open-count-actions owner-dispatch-actions">
                     <button type="button" class="search-action owner-dispatch-cancel" @onclick="CancelOwnerPick">Go back</button>
-                    <button type="button" class="search-action" @onclick="ConfirmOwnerPickAsync" disabled="@acting">Override and record the pick</button>
+                    <button type="button" class="search-action" @onclick="ConfirmOwnerPickAsync" disabled="@acting"><AppIcon Name="check" /> Record pick</button>
                 </div>
             </section>
         </div>
@@ -359,28 +255,21 @@ else
             <div class="cs-card">
                 <div class="cs-card-head">
                     <div>
-                        <div class="cs-eyebrow">Arriving stock</div>
-                        <h2>Count what arrived</h2>
-                        <p>Count the good units and the damaged ones separately. Shortfalls are kept on the books as a discrepancy for review.</p>
+                        <div class="title-line"><h2>Count what arrived</h2><HelpTip Topic="Receiving">Count usable units under Good and broken ones under Damaged. Anything short of what was sent stays open as a discrepancy.</HelpTip></div>
                     </div>
                     <span class="cs-count">@ReceivedLines of @receiveRows.Count</span>
                 </div>
 
                 <div class="cs-toolbar">
                     <button type="button" class="cs-btn" disabled="@acting" @onclick="ReceiveAllAwaiting">
-                        <AppIcon Name="check" /> Mark all arrived good
+                        <AppIcon Name="check" /> All good
                     </button>
                 </div>
-                @* A wedge scanner types wherever focus is, so it needs no row. *@
-                <p class="cs-help">Handheld scanner? Click anywhere outside a field, then scan.</p>
-                @* Good and damaged are two separate counts here, not a total and a
-                   deduction: the receipt posts each one on its own. *@
-                <p class="cs-note">Count the units that arrived usable under Good, and the units that arrived broken under Damaged. Together they are what the delivery brought.</p>
 
                 <ScanTarget OnScan="OnScannedAsync" Enabled="@(!ShowPick)" />
 
                 <div class="cs-table-head" aria-hidden="true">
-                    <span>Product</span><span>Awaiting</span><span>Good</span><span>Damaged</span><span>Actions</span>
+                    <span>Product</span><span>Due</span><span>Good</span><span>Damaged</span><span>Actions</span>
                 </div>
 
                 <div class="cs-rows">
@@ -425,9 +314,9 @@ else
                             </div>
 
                             <div class="cs-actions">
-                                <button type="button" class="cs-row-scan" @onclick="() => OpenScan(row.LineNo, row.ProductName)"
+                                <button type="button" class="cs-row-scan" data-opens-scanner @onclick="() => scanner?.Open(row.ProductName)"
                                         aria-label="Scan barcode for @row.ProductName">
-                                    <AppIcon Name="camera" /> Scan barcode
+                                    <AppIcon Name="camera" /> Scan
                                 </button>
                             </div>
                         </article>
@@ -442,14 +331,10 @@ else
                         <span class="cs-foot-fact is-key">Good units <strong>@Quantity(ReceivedUnits)</strong></span>
                     </div>
                     <button type="button" class="cs-btn cs-primary" @onclick="ReceiveAsync" disabled="@(!CanReceiveNow || acting)">
-                        <AppIcon Name="check" /> @(acting ? "Posting…" : "Post receipt")
+                        <AppIcon Name="box-in" /> @(acting ? "Saving…" : "Receive")
                     </button>
                 </div>
 
-                <div class="cs-helper">
-                    <AppIcon Name="info" />
-                    Leave a line at 0 for items that did not arrive. Anything short of what was sent stays open as a discrepancy.
-                </div>
             </div>
         </section>
     }
@@ -457,9 +342,9 @@ else
     @if (ShowVerify)
     {
         <section class="action-panel">
-            <div class="action-title"><strong>Verify and close</strong><span>Confirms every allocation was accounted for — closes the transfer and clears the books.</span></div>
+            <div class="action-title title-line"><strong>Everything accounted for?</strong><HelpTip Topic="Closing a transfer">Confirms every picked unit was received, damaged or resolved, then closes the transfer.</HelpTip></div>
             <div class="open-count-actions">
-                <button type="button" class="search-action" @onclick="VerifyAsync" disabled="@acting">@(acting ? "Verifying…" : "Verify transfer")</button>
+                <button type="button" class="search-action" @onclick="VerifyAsync" disabled="@acting"><AppIcon Name="check-circle" /> @(acting ? "Closing…" : "Verify and close")</button>
             </div>
         </section>
     }
@@ -467,7 +352,7 @@ else
     @if (ShowCentralReview)
     {
         <section class="action-panel">
-            <div class="action-title"><strong>Central review of an emergency</strong><span>Ratifying keeps the posted movement; rejecting reverses it and opens an incident.</span></div>
+            <div class="action-title title-line"><strong>Emergency transfer</strong><HelpTip Topic="Emergency review">Ratifying keeps the stock movement that already happened. Rejecting reverses it and opens an incident.</HelpTip></div>
             <input type="text" class="reason-input" placeholder="Review note (required to reject)" @bind="centralNote" />
             <div class="open-count-actions">
                 <button type="button" class="search-action" @onclick="() => CentralReviewAsync(true)" disabled="@acting">Ratify</button>
@@ -476,11 +361,74 @@ else
         </section>
     }
 
+    <section class="tr-section">
+        <div class="tr-section-title"><h2>Details</h2></div>
+        <div class="transfer-summary">
+            <div><span>Kind</span><strong>@KindLabel</strong></div>
+            <div><span>Mode</span><strong>@ModeLabel</strong></div>
+            <div><span>Value</span><strong>@Money(detail.Transfer.TotalValue)</strong></div>
+            <div><span>Lines</span><strong>@detail.Lines.Count</strong></div>
+            @if (detail.Transfer.DispatchedAtUtc is { } released)
+            {
+                <div><span>Released</span><strong>@released.InStoreTime().ToString("MMM d, yyyy · HH:mm", CultureInfo.InvariantCulture)</strong></div>
+            }
+            @if (detail.Transfer.DeliveryReceiptNumber is { } deliveryReceipt)
+            {
+                <div><span>Delivery receipt</span><strong>@deliveryReceipt</strong></div>
+            }
+        </div>
+    </section>
+
+    <section class="tr-section">
+        <div class="tr-section-title">
+            <h2>Items</h2>
+            <span>@detail.Lines.Count line@(detail.Lines.Count == 1 ? "" : "s")</span>
+        </div>
+        <div class="line-item-cards">
+            @foreach (PosTransferLineView line in detail.Lines)
+            {
+                <article class="line-item">
+                    <div class="line-item-top">
+                        <div class="line-item-num">@line.LineNo.ToString("D2", CultureInfo.InvariantCulture)</div>
+                        <div class="line-item-name">
+                            <h3>@(line.ProductName ?? "Unknown product")</h3>
+                            @if (line.DiscrepancyState is { Length: > 0 })
+                            {
+                                <span class="status-chip sc-issue">@SplitWords(line.DiscrepancyState)</span>
+                            }
+                            else if (line.PickedQuantity == 0m)
+                            {
+                                <span class="status-chip sc-draft">not picked</span>
+                            }
+                            else if (line.ReceivedQuantity + line.DamagedQuantity >= line.PickedQuantity)
+                            {
+                                <span class="status-chip sc-received">accounted</span>
+                            }
+                            else
+                            {
+                                <span class="status-chip sc-dispatched">in transit</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="line-quantities">
+                        <div><small>Requested</small><strong>@Quantity(line.RequestedQuantity)</strong></div>
+                        <div><small>Picked</small><strong>@Quantity(line.PickedQuantity)</strong></div>
+                        <div><small>Dispatched</small><strong>@(detail.Transfer.DispatchedAtUtc is null ? "—" : Quantity(line.PickedQuantity))</strong></div>
+                    </div>
+                    <div class="line-item-foot">
+                        <span>Received <b>@(line.ReceivedQuantity == 0m ? "—" : Quantity(line.ReceivedQuantity))</b></span>
+                        <span>Damaged <b>@(line.DamagedQuantity == 0m ? "—" : Quantity(line.DamagedQuantity))</b></span>
+                    </div>
+                </article>
+            }
+        </div>
+    </section>
+
     </div><!-- /.tr-col-main -->
 
     <aside class="tr-col-side">
     <section class="tr-section panel tr-timeline">
-        <h2>Activity timeline</h2>
+        <h2>History</h2>
         <div class="tr-events">
             @{ List<TimelineEvent> timeline = TimelineEvents; }
             @for (int index = 0; index < timeline.Count; index++)
@@ -498,21 +446,21 @@ else
     </section>
 
     <section class="tr-section panel tr-actions">
-        <h2>Transfer actions</h2>
+        <h2>More</h2>
         <div class="tr-print">
             <WorkflowPrintButton Document="@BuildPrintReceipt()" />
         </div>
         @if (ShowCancelBeforeDispatch)
         {
             <details class="tr-cancel">
-                <summary>Abandon this transfer <span aria-hidden="true">⌄</span></summary>
-                <p>Nothing has left the warehouse yet, so there is no ledger movement to reverse — the request is simply dropped. Use this when the stock it was picked against is no longer there and the transfer cannot go.</p>
+                <summary>Cancel this transfer <span aria-hidden="true">⌄</span></summary>
+                <p>Nothing has left yet, so no stock changes.</p>
                 <label for="tr-abandon-reason">Reason</label>
                 <textarea id="tr-abandon-reason" rows="3" maxlength="500" placeholder="Explain why it cannot go…"
                           @bind="cancelReason" @bind:event="oninput"></textarea>
                 <button type="button" class="tr-cancel-submit" @onclick="CancelBeforeDispatchAsync"
                         disabled="@(acting || string.IsNullOrWhiteSpace(cancelReason))">
-                    @(acting ? "Abandoning…" : "Abandon transfer")
+                    @(acting ? "Cancelling…" : "Cancel transfer")
                 </button>
             </details>
         }
@@ -520,7 +468,7 @@ else
         {
             <details class="tr-cancel">
                 <summary>Cancel the dispatch <span aria-hidden="true">⌄</span></summary>
-                <p>Only valid before the goods physically leave the source. Cancelling reverses the ledger movement when the backend permits it.</p>
+                <p>Only before the goods physically leave. The stock returns to the source.</p>
                 <label for="tr-cancel-reason">Reason for cancellation</label>
                 <textarea id="tr-cancel-reason" rows="3" maxlength="500" placeholder="Explain the cancellation…"
                           @bind="cancelReason" @bind:event="oninput"></textarea>
@@ -534,27 +482,7 @@ else
     </aside><!-- /.tr-col-side -->
     </div><!-- /.tr-layout -->
 
-    @* Rendered by the app rather than a native dialog, which would need interop. *@
-    @if (scanRowLineNo is not null)
-    {
-        <div class="cs-dlg-scrim" @onclick="CloseScan"></div>
-        <div class="cs-dlg" role="dialog" aria-modal="true" aria-labelledby="transfer-scan-title">
-            <h2 id="transfer-scan-title">Scan product barcode</h2>
-            <p class="cs-dlg-product">@scanRowName</p>
-            <p class="cs-dlg-lead">Point the camera at this product's barcode. Each scan counts one unit against the line it belongs to, whichever row it was opened from.</p>
-            <CameraScanner Enabled="@(!acting)" />
-            <label class="cs-field">Barcode value
-                <input type="text" inputmode="numeric" class="cs-code-input" placeholder="Enter barcode value"
-                       autocomplete="off" @bind="scanCode" @bind:event="oninput"
-                       @onkeydown="OnScanCodeKeyAsync" /></label>
-            <footer>
-                <span class="cs-dlg-status">@(message ?? "Ready to scan.")</span>
-                <button type="button" class="cs-btn" @onclick="CloseScan">Done</button>
-                <button type="button" class="cs-btn cs-primary" disabled="@string.IsNullOrWhiteSpace(scanCode)"
-                        @onclick="SubmitScanCodeAsync">Add one unit</button>
-            </footer>
-        </div>
-    }
+    <CameraScanner @ref="scanner" ShowButton="false" Enabled="@(!acting)" Result="@message" />
 }
 
 </div>
@@ -650,9 +578,7 @@ else
 
     private PosTransferDetail? detail;
     private string? message;
-    private string approvalNote = string.Empty;
-    private string reviewNote = string.Empty;
-    private string rejectionReason = string.Empty;
+    private string decisionNote = string.Empty;
     private string cancelReason = string.Empty;
     private string centralNote = string.Empty;
 
@@ -679,15 +605,18 @@ else
     private bool IsStoreRestock => Mode == "StoreRestock";
 
     private bool ShowSubmit => Status == "Draft" && CanRequest && (!IsStoreRestock || detail?.Transfer.CreatedByUserId == Session.Current?.User.Id);
-    private bool ShowReview => Status == "Submitted" && CanApprove && (!IsStoreRestock || IsOwner);
-    private bool ShowApprove => Status == "InReview" && CanApprove && (!IsStoreRestock || IsOwner);
-    private bool ShowReject => Status is "Submitted" or "InReview" && CanApprove && (!IsStoreRestock || IsOwner);
-    // The pick panel stays visible for the source side from the moment the        // request is approved; its rows start at zero, so the quantity inputs must
-    // be on screen before any picking can be recorded. The "Accept request"
-    // button itself stays disabled until a quantity is entered (CanPickNow).
-    private bool ShowPick => Status is "Approved" or "Picking" && CanPick && (!IsStoreRestock || Session.CanUseInventoryLocation(detail!.Transfer.SourceLocationId));
-    private bool ShowReady => Status == "Picking" && CanPick && (!IsStoreRestock || Session.CanUseInventoryLocation(detail!.Transfer.SourceLocationId));
-    private bool ShowDispatch => Status == "Ready" && CanDispatch && (!IsStoreRestock || Session.CanUseInventoryLocation(detail!.Transfer.SourceLocationId));
+    // One decision. The server still records "review started" on its own line of
+    // the history; asking a person to press a button for it added nothing.
+    private bool ShowDecide => Status is "Submitted" or "InReview" && CanApprove && (!IsStoreRestock || IsOwner);
+    // The server takes one pick per transfer, so the sheet is for an approved
+    // request only; its rows start at zero and the button waits for a count.
+    private bool ShowPick => Status == "Approved" && CanPick && HandlesSource;
+
+    // Finishing the pick marks it ready in the same press. "Picking" is only
+    // seen when that second half failed, and dispatching completes it.
+    private bool ShowDispatch => (Status == "Ready" || (Status == "Picking" && CanPick)) && CanDispatch && HandlesSource;
+
+    private bool HandlesSource => !IsStoreRestock || Session.CanUseInventoryLocation(detail!.Transfer.SourceLocationId);
     // Picking does not move stock, so anything short of Dispatched can simply be
     // dropped. Without this a transfer whose stock was consumed elsewhere after
     // picking is stranded: it cannot dispatch, and the only cancel on offer
@@ -701,25 +630,40 @@ else
     private bool ShowVerify => Status == "Received" && CanVerify && (!IsStoreRestock || Session.CanUseInventoryLocation(detail!.Transfer.DestinationLocationId));
     private bool ShowCentralReview => Status == "PendingCentralReview" && CanApprove;
 
-    private string WarehouseStepTitle => Status switch
+    private sealed record FlowStep(string Icon, string Label, string State);
+
+    /// <summary>The whole route as five pictures, so where it stands needs no reading.</summary>
+    private IEnumerable<FlowStep> FlowSteps
     {
-        "Submitted" => "Waiting for owner approval",
-        "InReview" => "Owner review in progress",
-        "Approved" => "Approved and ready to pick",
-        "Picking" => "Continue picking the products",
-        "Ready" => "Ready to dispatch to the store",
-        "Dispatched" => "Products have left the main warehouse",
-        _ => string.Empty,
-    };
-    private string WarehouseStepMessage => Status switch
+        get
+        {
+            int now = Status switch
+            {
+                "Draft" => 0,
+                "Submitted" or "InReview" or "PendingCentralReview" => 1,
+                "Approved" => 2,
+                "Picking" or "Ready" => 3,
+                "Dispatched" or "PartiallyReceived" => 4,
+                _ => 5,
+            };
+            (string Icon, string Label)[] steps =
+            [
+                ("edit", "Request"), ("clock", "Approve"), ("box-out", "Pick"), ("truck", "Dispatch"), ("box-in", "Receive"),
+            ];
+            return steps.Select((step, index) => new FlowStep(step.Icon, step.Label,
+                index < now ? "is-done" : index == now ? "is-now" : "is-next"));
+        }
+    }
+
+    /// <summary>Who holds the next step, when it is not the person reading.</summary>
+    private string? WaitingOn => Status switch
     {
-        "Submitted" => "The owner must review and approve this request before warehouse staff can pick or dispatch its products.",
-        "InReview" => "The owner is reviewing this request. Once approved, it will appear under To fulfill here.",
-        "Approved" => "Enter the quantities picked from main warehouse stock and select Accept request. Then mark the request ready and dispatch it to the store.",
-        "Picking" => "Enter any remaining quantities and select Accept request. When picking is complete, mark the request ready and dispatch it.",
-        "Ready" => "Select Dispatch transfer below to move the picked products out of main warehouse stock and send them to the store.",
-        "Dispatched" => "The products are in transit. Store staff can open this request and record what arrived.",
-        _ => string.Empty,
+        "Submitted" or "InReview" when !ShowDecide => IsStoreRestock ? "Waiting for the owner to approve" : "Waiting for approval",
+        "Approved" when !ShowPick => $"Waiting for {SourceName} to pick",
+        "Picking" or "Ready" when !ShowDispatch => $"Waiting for {SourceName} to dispatch",
+        "Dispatched" or "PartiallyReceived" when !ShowReceive => $"On the way. Waiting for {DestinationName} to receive",
+        "Received" when !ShowVerify => "Waiting for a final check",
+        _ => null,
     };
 
     private bool CanPickNow => pickRows.Any(row => row.Quantity > 0m);
@@ -751,10 +695,6 @@ else
     private string SourceName => LocationName(detail?.Transfer.SourceLocationId);
     private string DestinationCode => LocationCode(detail?.Transfer.DestinationLocationId);
     private string DestinationName => LocationName(detail?.Transfer.DestinationLocationId);
-
-    private string DispatchedNoticeTitle => detail is { Kind: "WarehouseToStore" }
-        ? "Products have left the main warehouse"
-        : "Products have left the source";
 
     private WorkflowReceipt BuildPrintReceipt()
     {
@@ -895,8 +835,8 @@ else
             pickRows.Add(new PickRow(
                 line.LineNo,
                 line.ProductName ?? $"Line {line.LineNo}",
-                line.RequestedQuantity,
-                line.PickedQuantity,
+                Trim(line.RequestedQuantity),
+                Trim(line.PickedQuantity),
                 0m));
         }
     }
@@ -908,9 +848,12 @@ else
         approvalRows.AddRange(detail.Lines.Select(line => new ApprovalRow(
             line.LineNo,
             line.ProductName ?? $"Line {line.LineNo}",
-            line.RequestedQuantity,
-            line.RequestedQuantity)));
+            Trim(line.RequestedQuantity),
+            Trim(line.RequestedQuantity))));
     }
+
+    /// <summary>Drops the trailing zeros the API sends, so a field reads "2" and not "2.000".</summary>
+    private static decimal Trim(decimal quantity) => quantity / 1.0000000000000000000000000000m;
 
     private void OnApprovalQuantityChanged(ApprovalRow row, Microsoft.AspNetCore.Components.ChangeEventArgs e)
     {
@@ -944,8 +887,8 @@ else
                     line.LineNo,
                     allocation.BatchId,
                     line.ProductName ?? $"Line {line.LineNo}",
-                    remaining,
-                    remaining,
+                    Trim(remaining),
+                    Trim(remaining),
                     0m));
             }
         }
@@ -1010,48 +953,7 @@ else
         }
     }
 
-    private int? scanRowLineNo;
-    private string scanRowName = string.Empty;
-    private string scanCode = string.Empty;
-
-    private void OpenScan(int lineNo, string productName)
-    {
-        scanRowLineNo = lineNo;
-        scanRowName = productName;
-        scanCode = string.Empty;
-    }
-
-    private void CloseScan()
-    {
-        scanRowLineNo = null;
-        scanCode = string.Empty;
-    }
-
-    /// <summary>
-    /// Counts the code typed in the scan dialog, for a camera that will not open.
-    /// </summary>
-    /// <remarks>
-    /// It runs the scan path rather than trusting the row the dialog was opened
-    /// from, so a carton scanned against the wrong line still lands on the
-    /// product it actually belongs to.
-    /// </remarks>
-    private async Task SubmitScanCodeAsync()
-    {
-        string code = Pos.Shared.Scanning.BarcodeText.Clean(scanCode);
-        if (code.Length == 0)
-        {
-            return;
-        }
-
-        scanCode = string.Empty;
-        await CountScannedAsync(new Pos.Shared.Scanning.BarcodeScan(
-            code,
-            Pos.Shared.Scanning.ScanSource.Simulated,
-            DateTimeOffset.UtcNow));
-    }
-
-    private Task OnScanCodeKeyAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
-        => e.Key == "Enter" ? SubmitScanCodeAsync() : Task.CompletedTask;
+    private CameraScanner? scanner;
 
     private void OnPickQuantityChanged(PickRow row, Microsoft.AspNetCore.Components.ChangeEventArgs e)
     {
@@ -1091,39 +993,43 @@ else
         return null;
     });
 
-    private async Task ReviewAsync() => await RunActionAsync("Reviewing…", async () =>
+    /// <summary>
+    /// Records that the review has begun. The server requires it before an
+    /// approval and keeps it in the custody history.
+    /// </summary>
+    private async Task<string?> StartReviewAsync()
     {
         ApiResult<PosReference> response = await Api.PostAsync<PosReference>(
             FormattableString.Invariant($"/api/v1/transfers/{TransferId:D}/review"),
-            new PosTransferReasonRequest(string.IsNullOrWhiteSpace(reviewNote) ? null : reviewNote.Trim()),
+            new PosTransferReasonRequest(null),
             CancellationToken.None);
-        if (!response.IsSuccess)
-        {
-            return response.Error;
-        }
-
-        reviewNote = string.Empty;
-        await LoadDetailAsync();
-        return null;
-    });
+        return response.IsSuccess ? null : response.Error ?? "The review could not be started.";
+    }
 
     private async Task ApproveAsync() => await RunActionAsync("Approving…", async () =>
     {
         if (IsStoreRestock && !CanApproveQuantities) { return "Enter a positive approved quantity for every product."; }
+        if (Status == "Submitted" && await StartReviewAsync() is { } refused)
+        {
+            return refused;
+        }
+
         List<PosTransferAmendment>? amendments = IsStoreRestock
             ? [.. approvalRows.Where(row => row.Approved != row.Requested)
                 .Select(row => new PosTransferAmendment(row.LineNo, row.Approved))]
             : null;
         ApiResult<PosReference> response = await Api.ApproveTransferAsync(
             TransferId,
-            new PosApproveTransferRequest(amendments, string.IsNullOrWhiteSpace(approvalNote) ? null : approvalNote.Trim()),
+            new PosApproveTransferRequest(amendments, string.IsNullOrWhiteSpace(decisionNote) ? null : decisionNote.Trim()),
             CancellationToken.None);
         if (!response.IsSuccess)
         {
-            return response.Error;
+            // The review may have started, so show the request as it now stands
+            // while keeping the quantities that were typed.
+            return await ReloadStatusAsync(response.Error);
         }
 
-        approvalNote = string.Empty;
+        decisionNote = string.Empty;
         await LoadDetailAsync();
         return null;
     });
@@ -1132,14 +1038,14 @@ else
     {
         ApiResult<PosReference> response = await Api.RejectTransferAsync(
             TransferId,
-            string.IsNullOrWhiteSpace(rejectionReason) ? null : rejectionReason.Trim(),
+            decisionNote.Trim(),
             CancellationToken.None);
         if (!response.IsSuccess)
         {
             return response.Error;
         }
 
-        rejectionReason = string.Empty;
+        decisionNote = string.Empty;
         await LoadDetailAsync();
         return null;
     });
@@ -1189,21 +1095,23 @@ else
             return response.Error;
         }
 
+        // A pick is recorded once and whole, so it is ready the moment it is saved.
+        ApiResult<PosReference> ready = await Api.ReadyTransferAsync(TransferId, CancellationToken.None);
         await LoadDetailAsync();
-        return null;
+        return ready.IsSuccess ? null : $"The pick is saved, but it is not ready to dispatch yet: {ready.Error}";
     });
 
-    private async Task ReadyAsync() => await RunActionAsync("Marking…", async () =>
+    /// <summary>Re-reads the status after a half-finished step, leaving typed values alone.</summary>
+    private async Task<string?> ReloadStatusAsync(string? failure)
     {
-        ApiResult<PosReference> response = await Api.ReadyTransferAsync(TransferId, CancellationToken.None);
-        if (!response.IsSuccess)
+        ApiResult<PosTransferDetail> fresh = await Api.GetTransferAsync(TransferId, CancellationToken.None);
+        if (fresh is { IsSuccess: true, Value: { } current })
         {
-            return response.Error;
+            detail = current;
         }
 
-        await LoadDetailAsync();
-        return null;
-    });
+        return failure;
+    }
 
     private async Task BeginDispatchAsync()
     {
@@ -1228,17 +1136,26 @@ else
 
     private async Task DispatchAsync() => await RunActionAsync("Dispatching…", async () =>
     {
+        if (Status == "Picking")
+        {
+            ApiResult<PosReference> ready = await Api.ReadyTransferAsync(TransferId, CancellationToken.None);
+            if (!ready.IsSuccess)
+            {
+                return ready.Error;
+            }
+        }
+
         ApiResult<PosReference> response = await Api.DispatchTransferAsync(TransferId, CancellationToken.None);
         if (!response.IsSuccess)
         {
-            return response.Error;
+            return await ReloadStatusAsync(response.Error);
         }
 
         await LoadDetailAsync();
         return null;
     });
 
-    private async Task CancelBeforeDispatchAsync() => await RunActionAsync("Abandoning…", async () =>
+    private async Task CancelBeforeDispatchAsync() => await RunActionAsync("Cancelling…", async () =>
     {
         ApiResult<PosReference> response = await Api.CancelTransferBeforeDispatchAsync(
             TransferId, cancelReason.Trim(), CancellationToken.None);
@@ -1449,10 +1366,15 @@ else
         message = null;
         try
         {
-            string? failure = await action().ConfigureAwait(false);
+            string? failure = await action();
             if (failure is not null)
             {
                 message = failure;
+            }
+            else
+            {
+                // The menu counts follow what was just finished.
+                _ = InvokeAsync(() => Work.RefreshAsync(force: true));
             }
         }
         catch (HttpRequestException)
@@ -1515,20 +1437,4 @@ else
     private static string Money(decimal value)
         => value.ToString("C", CultureInfo.GetCultureInfo("en-PH"));
 
-    private static string StatusChipClass(string status) => status switch
-    {
-        "Draft" => "status-chip sc-draft",
-        "Submitted" => "status-chip sc-submitted",
-        "InReview" => "status-chip sc-in-review",
-        "Approved" => "status-chip sc-approved",
-        "Picking" => "status-chip sc-picking",
-        "Ready" => "status-chip sc-ready",
-        "Dispatched" => "status-chip sc-dispatched",
-        "PartiallyReceived" => "status-chip sc-partially-received",
-        "Received" => "status-chip sc-received",
-        "Closed" => "status-chip sc-closed",
-        "Cancelled" => "status-chip sc-cancelled",
-        "PendingCentralReview" => "status-chip sc-pending-central-review",
-        _ => "status-chip",
-    };
 }

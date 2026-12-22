@@ -74,15 +74,15 @@ else
     }
 
     <section class="fleet-summary" aria-label="Device fleet summary">
-        <article><span>Operational</span><strong>@devices.Count(device => device.Status == StatusActive)</strong><small>can authenticate and sync</small></article>
-        <article><span>Awaiting enrolment</span><strong>@devices.Count(device => device.Status == StatusPending)</strong><small>one-time setup not redeemed</small></article>
-        <article class="summary-attention"><span>Access stopped</span><strong>@devices.Count(device => device.Status is StatusSuspended or StatusRevoked)</strong><small>suspended or permanently revoked</small></article>
+        <article><span>Operational</span><strong>@devices.Count(device => device.Status == StatusActive)</strong></article>
+        <article><span>Awaiting enrolment</span><strong>@devices.Count(device => device.Status == StatusPending)</strong></article>
+        <article class="summary-attention"><span>Access stopped</span><strong>@devices.Count(device => device.Status is StatusSuspended or StatusRevoked)</strong></article>
     </section>
 
     <section class="fleet-toolbar">
         <label><span>Location</span><select value="@(filterLocationId?.ToString() ?? string.Empty)" @onchange="OnLocationFilterChanged"><option value="">All locations</option>@foreach (PosLocation location in locations){<option value="@location.Id">@location.Code · @location.Name</option>}</select></label>
         <label><span>State</span><select @bind="filterStatus"><option value="">All states</option><option value="0">Awaiting enrolment</option><option value="1">Active</option><option value="2">Suspended</option><option value="3">Revoked</option></select></label>
-        <button type="button" @onclick="LoadDevicesAsync" disabled="@loading">@(loading ? "Refreshing…" : "Refresh fleet")</button>
+        <IconButton Icon="refresh" Label="Refresh" Busy="loading" OnClick="LoadDevicesAsync" />
     </section>
 
     <section class="fleet-ledger" aria-live="polite">

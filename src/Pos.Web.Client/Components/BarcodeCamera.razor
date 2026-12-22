@@ -1,58 +1,172 @@
+@* The offline workspace's camera scanner: the same modal as the web console's,
+   full screen on a phone. A code can also be typed in it. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
+@if (ShowButton)
+{
+    <button type="button" class="camera-open" @onclick="() => Open()"><AppIcon Name="camera" /> Scan</button>
+}
+
 @if (open)
 {
-    <div class="camera-card">
-        <video @ref="video" autoplay muted playsinline aria-label="Live barcode camera"></video>
-        <div class="actions">
-            <button type="button" @onclick="CloseAsync">Stop camera</button>
-            @if (lastCode is not null)
-            {
-                <button type="button" @onclick="RepeatAsync">Scan same again</button>
-            }
+    <dialog class="scan-dialog" tabindex="-1" aria-label="Scan a barcode" @ref="dialog"
+            @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+        <div class="scan-sheet">
+            <header class="scan-head">
+                <AppIcon Name="barcode" />
+                <strong>@(subject ?? "Scan")</strong>
+                <button type="button" class="scan-icon" data-scan-close title="Close" aria-label="Close scanner"><AppIcon Name="close" /></button>
+            </header>
+            <div class="scan-view">
+                <video @ref="video" autoplay muted playsinline aria-label="Live barcode camera"></video>
+                @if (cameraError is not null)
+                {
+                    <div class="scan-problem" role="alert">
+                        <AppIcon Name="camera" />
+                        <p>@cameraError</p>
+                        <button type="button" @onclick="RetryAsync"><AppIcon Name="refresh" /> Try again</button>
+                    </div>
+                }
+                else if (starting)
+                {
+                    <p class="scan-wait" role="status">Starting camera…</p>
+                }
+                else
+                {
+                    <span class="scan-aim" aria-hidden="true"></span>
+                    @if (canTorch)
+                    {
+                        <div class="scan-tools">
+                            <button type="button" class="scan-tool @(torchOn ? "is-on" : null)" title="Light" aria-label="Light"
+                                    aria-pressed="@(torchOn ? "true" : "false")" @onclick="ToggleTorchAsync"><AppIcon Name="light" /></button>
+                        </div>
+                    }
+                }
+            </div>
+            <div class="scan-foot">
+                <div class="scan-result @(lastCode is not null ? "is-done" : null)">
+                    <p role="status">@(lastCode is null ? cameraError is null ? "Hold the barcode steady, close up." : "You can type the barcode instead." : Result ?? $"Scanned {lastCode}")</p>
+                    @if (lastCode is not null && !starting && cameraError is null)
+                    {
+                        <button type="button" class="scan-again" @onclick="RepeatAsync"><AppIcon Name="refresh" /> Same again</button>
+                    }
+                </div>
+                <div class="scan-type">
+                    <input type="text" inputmode="numeric" autocomplete="off" placeholder="Or type the barcode" aria-label="Barcode"
+                           @bind="typed" @bind:event="oninput" @onkeydown="OnTypedKeyAsync" />
+                    <button type="button" title="Use this barcode" aria-label="Use this barcode"
+                            disabled="@string.IsNullOrWhiteSpace(typed)" @onclick="SubmitTypedAsync"><AppIcon Name="check" /></button>
+                </div>
+            </div>
         </div>
-        <p>@(lastCode is null ? "Hold a barcode in view." : $"Scanned {lastCode}")</p>
-    </div>
+    </dialog>
 }
-else
-{
-    <button type="button" @onclick="Open">Scan with camera</button>
-}
-@if (error is not null) { <p role="alert" class="error">@error</p> }
 
 @code {
+    /// <summary>Gets or sets what to do with each barcode.</summary>
     [Parameter] public EventCallback<string> OnScan { get; set; }
+
+    /// <summary>Gets or sets whether to show the Scan button. Without it, the page opens the scanner itself.</summary>
+    [Parameter] public bool ShowButton { get; set; } = true;
+
+    /// <summary>Gets or sets what the page did with the latest scan, shown under the camera.</summary>
+    [Parameter] public string? Result { get; set; }
+
+    private ElementReference dialog;
     private ElementReference video;
     private IJSObjectReference? module;
     private DotNetObjectReference<BarcodeCamera>? callback;
-    private bool open;
-    private bool starting;
-    private string? lastCode;
-    private string? error;
+    private bool open, starting, pendingStart, canTorch, torchOn;
+    private int opening;
+    private string? subject, lastCode, cameraError;
+    private string typed = string.Empty;
 
-    private void Open() { open = true; starting = true; error = null; lastCode = null; }
+    /// <summary>Opens the scanner.</summary>
+    /// <param name="title">What is being scanned, such as the product's name.</param>
+    public void Open(string? title = null)
+    {
+        if (open) return;
+        subject = title;
+        typed = string.Empty;
+        lastCode = cameraError = null;
+        canTorch = torchOn = false;
+        opening++;
+        open = starting = pendingStart = true;
+        StateHasChanged();
+    }
+
+    /// <summary>Closes the scanner, for a page that has something to ask about the scan.</summary>
+    public async Task CloseAsync()
+    {
+        if (!open) return;
+        open = false;
+        if (module is null) return;
+        try { await module.InvokeVoidAsync("closeDialog", dialog, video); }
+        catch (JSException) { /* The dialog already left the page; the script stops the camera itself. */ }
+        catch (JSDisconnectedException) { }
+    }
+
+    /// <summary>Called by the page script when the person closes the scanner.</summary>
+    [JSInvokable]
+    public void OnScannerClosed()
+    {
+        if (!open) return;
+        open = false;
+        StateHasChanged();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!starting) return;
-        starting = false;
+        if (!open || !pendingStart) return;
+        pendingStart = false;
         try
         {
             module ??= await JS.InvokeAsync<IJSObjectReference>("import", "/offline/js/camera-scanner.js");
             callback ??= DotNetObjectReference.Create(this);
-            CameraStart? result = await module.InvokeAsync<CameraStart>("start", video, callback, null);
-            if (result?.Error is { } message) { error = message; open = false; StateHasChanged(); }
+            if (!open) return;
+            await module.InvokeVoidAsync("openDialog", dialog, video, callback);
         }
-        catch (JSException ex) { error = UiError.Message(ex); open = false; StateHasChanged(); }
+        catch (JSException) { open = false; StateHasChanged(); return; }
+        await StartAsync();
     }
+
+    private async Task StartAsync()
+    {
+        if (module is null || !open) return;
+
+        // Closing and opening again can overtake a camera still asking permission.
+        int mine = opening;
+        CameraStart? result = null;
+        string? failure = null;
+        try { result = await module.InvokeAsync<CameraStart>("start", video, callback, null); }
+        catch (JSException ex) { failure = UiError.Message(ex); }
+        if (!open || mine != opening) return;
+        cameraError = failure ?? result?.Error;
+        canTorch = result?.CanTorch ?? false;
+        starting = torchOn = false;
+        StateHasChanged();
+    }
+
+    private Task RetryAsync() { cameraError = null; starting = true; return StartAsync(); }
 
     [JSInvokable]
     public async Task OnCameraBarcode(string code)
     {
-        lastCode = code;
+        if (!open) return;
         await OnScan.InvokeAsync(code);
+        if (!open) return;
+        lastCode = code;
         StateHasChanged();
+    }
+
+    private Task OnTypedKeyAsync(KeyboardEventArgs e) => e.Key == "Enter" ? SubmitTypedAsync() : Task.CompletedTask;
+
+    private Task SubmitTypedAsync()
+    {
+        string code = typed.Trim();
+        typed = string.Empty;
+        return code.Length == 0 ? Task.CompletedTask : OnCameraBarcode(code);
     }
 
     private async Task RepeatAsync()
@@ -61,18 +175,22 @@ else
         lastCode = null;
     }
 
-    private async Task CloseAsync()
+    private async Task ToggleTorchAsync()
     {
-        if (module is not null) await module.InvokeVoidAsync("stop", video);
-        open = false;
+        if (module is not null && await module.InvokeAsync<bool>("setTorch", video, !torchOn)) torchOn = !torchOn;
     }
 
     public async ValueTask DisposeAsync()
     {
-        try { if (module is not null) { await module.InvokeVoidAsync("stop", video); await module.DisposeAsync(); } }
+        await CloseAsync();
+        try { if (module is not null) await module.DisposeAsync(); }
         catch (JSDisconnectedException) { }
         callback?.Dispose();
     }
 
-    private sealed class CameraStart { public string? Error { get; set; } }
+    private sealed class CameraStart
+    {
+        public string? Error { get; set; }
+        public bool CanTorch { get; set; }
+    }
 }

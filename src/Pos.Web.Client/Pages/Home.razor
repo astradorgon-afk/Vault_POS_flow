@@ -193,7 +193,7 @@ else
                 @if (purchase.SupplierId is null) { <label>Supplier name<input @bind="purchase.CustomSupplierName" /></label> }
                 <label>Search catalog<input @bind="productSearch" @bind:event="oninput" /></label></div>
                 @if (!string.IsNullOrWhiteSpace(productSearch)) { <ul class="results">@foreach (OfflineProduct product in ProductMatches.Take(12)) { <li>@product.Name <small>@product.Sku</small><button @onclick="() => AddProductAsync(product)">Add</button></li> }</ul> }
-                <div class="scanner-row"><BarcodeCamera OnScan="OnPurchaseScanAsync" /><label>Barcode or SKU<input @bind="manualCode" /></label><button @onclick="() => OnPurchaseScanAsync(manualCode)">Find on device</button></div>
+                <div class="scanner-row"><BarcodeCamera @ref="purchaseScanner" OnScan="OnPurchaseScanAsync" Result="@scanMessage" /><label>Barcode or SKU<input @bind="manualCode" /></label><button @onclick="() => OnPurchaseScanAsync(manualCode)">Find on device</button></div>
                 @if (scanMessage is not null) { <p role="status">@scanMessage</p> }
                 @if (showProposal)
                 {
@@ -265,7 +265,7 @@ else
                             <p class="cs-note">Count all arrived units, then enter how many are damaged. Usable = arrived − damaged and anything reported as an issue.</p>
 
                             <div class="cs-scanbar">
-                                <BarcodeCamera OnScan="OnReceivingScanAsync" />
+                                <BarcodeCamera @ref="receivingScanner" OnScan="OnReceivingScanAsync" Result="@scanMessage" />
                                 <label class="cs-field">Barcode<input inputmode="numeric" autocomplete="off" placeholder="Enter barcode value" @bind="manualCode" @bind:event="oninput" /></label>
                                 <button type="button" class="cs-btn" disabled="@string.IsNullOrWhiteSpace(manualCode)" @onclick="CountManualCodeAsync">Count one</button>
                             </div>
@@ -313,7 +313,7 @@ else
                                         </div>
 
                                         <div class="cs-actions">
-                                            <button type="button" class="cs-row-scan" @onclick="() => OpenReceivingScan(line)"
+                                            <button type="button" class="cs-row-scan" data-opens-scanner @onclick="() => OpenReceivingScan(line)"
                                                     aria-label="Scan barcode for @line.Name">
                                                 <AppIcon Name="camera" /> Scan barcode
                                             </button>
@@ -394,23 +394,7 @@ else
                 }
             </div>
 
-            @if (scanLine is { } scanning)
-            {
-                <div class="cs-dlg-scrim" @onclick="CloseReceivingDialogs"></div>
-                <div class="cs-dlg" role="dialog" aria-modal="true" aria-labelledby="pwa-scan-title">
-                    <h2 id="pwa-scan-title">Scan product barcode</h2>
-                    <p class="cs-dlg-product">@scanning.Name</p>
-                    <p class="cs-dlg-lead">Point the camera at this product's barcode. Each scan adds one arrived unit to the product it belongs to, whichever row it was opened from.</p>
-                    <BarcodeCamera OnScan="OnReceivingScanAsync" />
-                    <label class="cs-field">Barcode value<input inputmode="numeric" autocomplete="off" placeholder="Enter barcode value" @bind="manualCode" @bind:event="oninput" /></label>
-                    <footer>
-                        <span class="cs-dlg-status">@(scanMessage ?? "Ready to scan.")</span>
-                        <button type="button" class="cs-btn" @onclick="CloseReceivingDialogs">Done</button>
-                        <button type="button" class="cs-btn cs-primary" disabled="@string.IsNullOrWhiteSpace(manualCode)" @onclick="CountManualCodeAsync">Add one unit</button>
-                    </footer>
-                </div>
-            }
-            else if (detailLine is { } detailing)
+            @if (detailLine is { } detailing)
             {
                 <div class="cs-dlg-scrim" @onclick="CloseReceivingDialogs"></div>
                 <div class="cs-dlg" role="dialog" aria-modal="true" aria-labelledby="pwa-detail-title">
@@ -486,7 +470,7 @@ else
                             <label class="restock-field">Search catalog<input @bind="productSearch" @bind:event="oninput" /></label>
                             @if (!string.IsNullOrWhiteSpace(productSearch)) { <ul class="results">@foreach (OfflineProduct product in ProductMatches.Take(12)) { <li>@product.Name <small>@product.Sku</small><button disabled="@(restock.Lines.Any(line => line.ProductId == product.Id))" @onclick="() => AddRestockLine(product)">Add</button></li> }</ul> }
                         </div>
-                        <div class="scanner-row"><BarcodeCamera OnScan="OnRestockScanAsync" /><label>Barcode or SKU<input @bind="manualCode" /></label><button @onclick="() => OnRestockScanAsync(manualCode)">Find on device</button></div>
+                        <div class="scanner-row"><BarcodeCamera OnScan="OnRestockScanAsync" Result="@scanMessage" /><label>Barcode or SKU<input @bind="manualCode" /></label><button @onclick="() => OnRestockScanAsync(manualCode)">Find on device</button></div>
                         @if (scanMessage is not null) { <p role="status">@scanMessage</p> }
                     </div>
                     <div class="restock-lines">
@@ -1002,7 +986,7 @@ else
     {
         OfflineProduct? product = FindProduct(code);
         if (product is not null) { await AddProductAsync(product); scanMessage = $"{product.Name} added."; }
-        else { proposal = new ProposedProduct { Barcode = code, CategoryId = snapshot?.Categories.FirstOrDefault()?.Id ?? Guid.Empty, BaseUnitOfMeasureId = snapshot?.Units.FirstOrDefault()?.Id ?? Guid.Empty }; showProposal = true; scanMessage = $"{code} is unknown. Enter product details."; }
+        else { proposal = new ProposedProduct { Barcode = code, CategoryId = snapshot?.Categories.FirstOrDefault()?.Id ?? Guid.Empty, BaseUnitOfMeasureId = snapshot?.Units.FirstOrDefault()?.Id ?? Guid.Empty }; showProposal = true; scanMessage = $"{code} is unknown. Enter product details."; if (purchaseScanner is not null) await purchaseScanner.CloseAsync(); }
     }
     private Task AddProposalAsync() => RunAsync("Saving proposed product…", async () =>
     {
@@ -1095,28 +1079,23 @@ else
 
     private static string Units(decimal value) => value.ToString("0.######", CultureInfo.InvariantCulture);
 
-    private ReceivingWorkingLine? scanLine;
+    private BarcodeCamera? purchaseScanner, receivingScanner;
     private ReceivingWorkingLine? detailLine;
 
     private void OpenReceivingScan(ReceivingWorkingLine line)
     {
-        scanLine = line;
-        detailLine = null;
-        manualCode = string.Empty;
         scanMessage = null;
+        receivingScanner?.Open(line.Name);
     }
 
     private void OpenReceivingDetail(ReceivingWorkingLine line)
     {
         detailLine = line;
-        scanLine = null;
     }
 
     private void CloseReceivingDialogs()
     {
-        scanLine = null;
         detailLine = null;
-        manualCode = string.Empty;
     }
 
     private Task SaveReceivingDetailAsync()

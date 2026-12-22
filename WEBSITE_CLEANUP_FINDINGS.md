@@ -61,6 +61,7 @@ Source review of all 31 routes in `src/Pos.Web/Components/Pages`, the shared nav
 - **Why it affects usability:** Reviewers and warehouse staff must reopen or continue through multiple action panels for one decision or completed pick. The next action is hidden behind a status transition.
 - **Recommended fix:** Put the decision on the submitted request and offer review notes there. When picking is complete, offer a clear next action to dispatch while retaining any required audit states behind the workflow. Confirm business approval rules before combining server transitions.
 - **Priority:** Medium.
+- **Status (2026-12-22): fixed in the web page.** A submitted request shows Approve and Reject at once, and finishing the pick marks it ready in the same press. The server transitions are unchanged and still run in order, so every custody event is still recorded. If the second half of a pick fails, Dispatch completes it.
 
 ### 8. The count-kind picker offers an unusable option — Medium
 

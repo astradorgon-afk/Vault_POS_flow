@@ -1,0 +1,12 @@
+@{ StatusLook look = StatusLook.For(Status); }
+<span class="status-badge tone-@look.Tone"><AppIcon Name="@look.Icon" />@(Label ?? look.Label)</span>
+
+@code {
+    /// <summary>Gets or sets the document status as the API names it.</summary>
+    [Parameter, EditorRequired]
+    public string Status { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets wording that replaces the standard label.</summary>
+    [Parameter]
+    public string? Label { get; set; }
+}

@@ -83,7 +83,7 @@
 
             <div class="lh-grid">
                 <section class="lh-card">
-                    <header><h2>How stock moved</h2><p>Every ledger movement this location posted, by reason.</p></header>
+                    <header><h2>How stock moved</h2></header>
                     @if (record.Movements.Count == 0)
                     {
                         <p class="lh-none">No stock ever moved here.</p>
@@ -108,7 +108,7 @@
                 </section>
 
                 <section class="lh-card">
-                    <header><h2>Who worked here</h2><p>Recorded actions at this location, by person.</p></header>
+                    <header><h2>Who worked here</h2></header>
                     @if (record.People.Count == 0)
                     {
                         <p class="lh-none">No recorded actions name this location.</p>
@@ -137,7 +137,7 @@
                 <section class="lh-card">
                     <header>
                         <h2>Stock left behind</h2>
-                        <p>What this location still holds on the books. Closing does not require a location to be empty, so these quantities are still counted as stock.</p>
+                        <p>Still counted as stock after closing.</p>
                     </header>
                     <table class="lh-table">
                         <thead><tr><th>Product</th><th class="num">Quantity</th><th class="num">Value</th></tr></thead>
@@ -156,7 +156,7 @@
             }
 
             <section class="lh-card">
-                <header><h2>Everything that happened here</h2><p>The full activity log for this location, newest first.</p></header>
+                <header><h2>Everything that happened here</h2></header>
                 @if (loadingEntries)
                 {
                     <p class="lh-none">Loading activity…</p>

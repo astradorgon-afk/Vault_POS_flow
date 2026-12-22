@@ -28,7 +28,6 @@ else
                 <i aria-hidden="true"></i>@(IsReady ? "Ready to review" : "In progress")
             </span>
         </div>
-        <p>Set where it is going, add the products, then review it before sending.</p>
         @* Three stops, so the buyer can see at a glance what is already
            settled and what the page is still waiting for. *@
         <ol class="pn-steps" aria-label="Order progress">
@@ -63,7 +62,6 @@ else
             <div class="pn-card-head">
                 <span class="pn-num" aria-hidden="true">01</span>
                 <div class="pn-card-head-main">
-                    <p class="pn-eyebrow">Order settings</p>
                     <h2>Delivery details</h2>
                 </div>
                 <button type="button" class="pn-toggle" aria-expanded="@(detailsOpen ? "true" : "false")" @onclick="() => detailsOpen = !detailsOpen">
@@ -143,9 +141,7 @@ else
             <div class="pn-card-head">
                 <span class="pn-num" aria-hidden="true">02</span>
                 <div class="pn-card-head-main">
-                    <p class="pn-eyebrow">Order lines</p>
                     <h2>Add products</h2>
-                    <p class="pn-card-sub">Search for an item or scan its barcode.</p>
                 </div>
                 <span class="pn-chip">@lines.Count @(lines.Count == 1 ? "item" : "items")</span>
             </div>
@@ -158,9 +154,10 @@ else
                     <input type="search" placeholder="Search product or SKU" aria-label="Search products"
                            @bind="productSearch" @bind:event="oninput" @onkeydown="OnFinderKey" />
                 </label>
-                <CameraScanner Enabled="@(!saving)" />
+                @* An unknown barcode opens the new-product form, so the scanner makes way for it. *@
+                <CameraScanner Enabled="@(!saving && !customProductOpen && !reviewOpen)" Result="@scanNote" />
             </div>
-            <p class="pn-scan-hint">@(scanNote ?? "Each scan adds one more of that product.")</p>
+            <p class="pn-scan-hint">@(scanNote ?? "Each scan adds one.")</p>
 
             @if (Supplier is { } forSupplier)
             {
@@ -208,7 +205,7 @@ else
                 }
                 else if (MatchTotal > Matches.Count)
                 {
-                    <p class="pn-hint">Showing @Matches.Count of @MatchTotal. Type more of the name to narrow it down.</p>
+                    <p class="pn-hint">Showing @Matches.Count of @MatchTotal. Type more to narrow it.</p>
                 }
             }
 
@@ -219,7 +216,7 @@ else
                         <svg class="pn-ico" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4-9-4Zm0 0v10l9 4 9-4V7M12 11v10" /></svg>
                     </span>
                     <strong>No products added yet</strong>
-                    <p>Find a product above or scan a barcode to start this order.</p>
+                    <p>Search or scan above.</p>
                 </div>
             }
             else
@@ -304,7 +301,6 @@ else
                     <h3 id="pn-product-title">Add a new product</h3>
                     <button type="button" class="pn-sheet-close" aria-label="Close" @onclick="CloseCustomProduct">×</button>
                 </div>
-                <p class="pn-sheet-desc">It is saved to the catalogue and added straight to this order.</p>
 
                 <div class="pn-field"><label for="pn-np-name">Product name</label>
                     <input id="pn-np-name" class="pn-control" maxlength="128" @bind="newProductName" @bind:event="oninput" /></div>
@@ -340,7 +336,7 @@ else
 
                 @if (categories.Count == 0)
                 {
-                    <p class="pn-hint">The category list is unavailable. Choose “Other” to buy this product anyway and file it properly later.</p>
+                    <p class="pn-hint">Categories are unavailable. Choose “Other” for now.</p>
                 }
 
                 <button type="button" class="pn-full-primary" disabled="@(saving || !CanAddCustomProduct)" @onclick="AddCustomProductAsync">
@@ -361,7 +357,6 @@ else
                     <h3 id="pn-review-title">Review purchase order</h3>
                     <button type="button" class="pn-sheet-close" aria-label="Close" @onclick="CloseReview">×</button>
                 </div>
-                <p class="pn-sheet-desc">Check the details and the quantities before this becomes an order.</p>
 
                 <div class="pn-review-rows">
                     <div class="pn-review-row"><span>Supplier</span><strong>@SupplierLabel</strong></div>

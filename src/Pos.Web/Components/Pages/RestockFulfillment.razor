@@ -10,19 +10,18 @@
 <section class="restock-page">
     <header class="restock-head">
         <div><h1>Restock fulfillment</h1></div>
-        <button type="button" class="restock-refresh" @onclick="LoadAsync" disabled="@loading">@(loading ? "Refreshing…" : "Refresh")</button>
+        <IconButton Icon="refresh" Label="Refresh" Busy="loading" OnClick="LoadAsync" />
     </header>
 
     @if (!string.IsNullOrWhiteSpace(message)) { <div class="restock-message" role="status">@message</div> }
 
     <nav class="restock-filters" aria-label="Filter warehouse requests">
-        <button type="button" class="@(selectedView == "fulfill" ? "active" : null)" @onclick='() => selectedView = "fulfill"'>To fulfill <span>@Active.Count</span></button>
-        <button type="button" class="@(selectedView == "approval" ? "active" : null)" @onclick='() => selectedView = "approval"'>Waiting for owner <span>@WaitingForOwner.Count</span></button>
-        <button type="button" class="@(selectedView == "all" ? "active" : null)" @onclick='() => selectedView = "all"'>All assigned <span>@requests.Count</span></button>
+        <button type="button" class="@(selectedView == "fulfill" ? "active" : null)" @onclick='() => selectedView = "fulfill"'><AppIcon Name="box-out" /> To send <span>@Active.Count</span></button>
+        <button type="button" class="@(selectedView == "approval" ? "active" : null)" @onclick='() => selectedView = "approval"'><AppIcon Name="clock" /> With owner <span>@WaitingForOwner.Count</span></button>
+        <button type="button" class="@(selectedView == "all" ? "active" : null)" @onclick='() => selectedView = "all"'><AppIcon Name="list" /> All <span>@requests.Count</span></button>
     </nav>
 
     <section class="restock-card">
-        <header><div><span class="eyebrow">Warehouse dispatch</span><h2>@ViewTitle</h2></div><p>@ViewDescription</p></header>
         @if (loading)
         {
             <p class="restock-empty">Loading store requests…</p>
@@ -37,8 +36,8 @@
                 @foreach (PosTransferSummary request in Visible)
                 {
                     <a class="restock-row" href="@($"/transfers/{request.Id:D}")" @key="request.Id">
-                        <div><strong>@RequestLabel(request)</strong><small>To @StoreName(request.DestinationLocationId) · @request.LineCount line@(request.LineCount == 1 ? "" : "s") · @request.CreatedAtUtc.InStoreTime().ToString("MMM d, yyyy · HH:mm", CultureInfo.InvariantCulture)</small><small class="restock-row-hint">@StatusHint(request)</small></div>
-                        <span class="restock-status @(request.Status is "Approved" or "Picking" or "Ready" ? "pending" : "")">@SplitWords(request.Status)</span><span class="restock-row-action">@ActionLabel(request)</span>
+                        <div><strong>@RequestLabel(request)</strong><small>To @StoreName(request.DestinationLocationId) · @request.LineCount line@(request.LineCount == 1 ? "" : "s") · @request.CreatedAtUtc.InStoreTime().ToString("MMM d, yyyy · HH:mm", CultureInfo.InvariantCulture)</small></div>
+                        <StatusBadge Status="@request.Status" /><AppIcon Name="arrow" />
                     </a>
                 }
             </div>
@@ -50,7 +49,7 @@
     private readonly List<PosTransferSummary> requests = [];
     private readonly Dictionary<Guid, string> storeNames = [];
     private bool loading = true;
-    private string selectedView = "all";
+    private string selectedView = "fulfill";
     private string? message;
 
     private List<PosTransferSummary> Active => [.. requests.Where(request => request.Status is "Approved" or "Picking" or "Ready")];
@@ -61,24 +60,12 @@
         "approval" => WaitingForOwner,
         _ => requests,
     };
-    private string ViewTitle => selectedView switch
-    {
-        "fulfill" => "Ready for warehouse action",
-        "approval" => "Waiting for owner approval",
-        _ => "All assigned warehouse requests",
-    };
-    private string ViewDescription => selectedView switch
-    {
-        "fulfill" => "Open an approved request to pick the products, then mark it ready and dispatch it.",
-        "approval" => "These requests become available to pick after the owner reviews and approves them.",
-        _ => "Open any request to see its status and the next step.",
-    };
     private string EmptyMessage => selectedView switch
     {
-        "fulfill" when WaitingForOwner.Count > 0 => $"No requests are approved for picking yet. {WaitingForOwner.Count} request(s) are waiting for owner approval.",
-        "fulfill" => "No approved requests need warehouse action.",
-        "approval" => "No requests are waiting for owner approval.",
-        _ => "No restock requests are assigned to your warehouse yet.",
+        "fulfill" when WaitingForOwner.Count > 0 => $"Nothing to send. {WaitingForOwner.Count} with the owner.",
+        "fulfill" => "Nothing to send.",
+        "approval" => "Nothing is with the owner.",
+        _ => "No restock requests yet.",
     };
 
     protected override Task OnInitializedAsync() => LoadAsync();
@@ -108,26 +95,7 @@
     }
 
     private string StoreName(Guid id) => storeNames.GetValueOrDefault(id, "Store");
-    private static string StatusHint(PosTransferSummary request) => request.Status switch
-    {
-        "Submitted" => "Waiting for the owner to review this request.",
-        "InReview" => "The owner is reviewing this request.",
-        "Approved" => "Approved. Open to accept the request and record the picked quantities.",
-        "Picking" => "Picking in progress. Open to finish picking and mark ready.",
-        "Ready" => "Picking is complete. Open to dispatch the products to the store.",
-        "Dispatched" => "Dispatched from the main warehouse. The store can now receive it.",
-        "Received" or "Closed" => "The store has received this request.",
-        _ => "Open to review request details.",
-    };
-    private static string ActionLabel(PosTransferSummary request) => request.Status switch
-    {
-        "Approved" => "Accept request →",
-        "Picking" => "Accept request →",
-        "Ready" => "Open to dispatch →",
-        _ => "View request →",
-    };
     private static string RequestLabel(PosTransferSummary request) => string.IsNullOrWhiteSpace(request.Number)
         ? $"Restock request {TransferLabels.ShortId(request.Id)}"
         : request.Number;
-    private static string SplitWords(string value) => System.Text.RegularExpressions.Regex.Replace(value, "([a-z])([A-Z])", "$1 $2");
 }

@@ -67,7 +67,7 @@ else
         {
             <div class="barcode-add">
                 <ScanTarget OnScan="OnScannedAsync" />
-                <CameraScanner Enabled="@(!working)" />
+                <CameraScanner Enabled="@(!working)" CloseAfterScan />
                 <div class="barcode-add-grid">
                     <label><span>Code</span>
                         <input type="text" inputmode="numeric" placeholder="Scan or type…" aria-label="New barcode"

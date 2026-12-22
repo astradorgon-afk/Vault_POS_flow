@@ -1,0 +1,28 @@
+@* An icon-only button. The label is always there for screen readers and as a
+   tooltip, so dropping the visible word never drops the meaning. *@
+<button type="button" class="icon-button @(Busy ? "is-busy" : null)" title="@Label" aria-label="@Label"
+        aria-busy="@(Busy ? "true" : "false")" disabled="@(Disabled || Busy)" @onclick="OnClick">
+    <AppIcon Name="@Icon" />
+</button>
+
+@code {
+    /// <summary>Gets or sets the <see cref="AppIcon"/> name.</summary>
+    [Parameter, EditorRequired]
+    public string Icon { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets what the button does, in words.</summary>
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets whether the button is unavailable.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Gets or sets whether the action is running; the icon spins.</summary>
+    [Parameter]
+    public bool Busy { get; set; }
+
+    /// <summary>Gets or sets the action.</summary>
+    [Parameter]
+    public EventCallback OnClick { get; set; }
+}

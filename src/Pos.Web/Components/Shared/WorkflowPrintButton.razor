@@ -3,7 +3,7 @@
 @inject IJSRuntime Js
 
 <button type="button" class="workflow-print-button" @onclick="PrintAsync" disabled="@Disabled">
-    @ButtonLabel
+    <AppIcon Name="print" /> @ButtonLabel
 </button>
 
 @code {

@@ -3,13 +3,12 @@
 @rendermode InteractiveServer
 @using System.Globalization
 
-<PageTitle>Catalogue approvals · VaultFlow</PageTitle>
+<PageTitle>Product changes · VaultFlow</PageTitle>
 
 <section class="approvals-page">
     <header class="office-head">
         <div>
-            <h1 class="office-title">Catalogue approvals</h1>
-            <p class="office-lead">Product changes apply only after approval.</p>
+            <div class="title-line"><h1 class="office-title">Product changes</h1><HelpTip Topic="Product changes">Product changes apply only after approval.</HelpTip></div>
         </div>
         <label class="approvals-toggle">
             <input type="checkbox" @bind="showDecided" @bind:after="ReloadAsync" />
@@ -29,8 +28,7 @@
     else if (requests.Count == 0)
     {
         <div class="approvals-empty">
-            <strong>Nothing is waiting.</strong>
-            <span>Catalogue changes raised by staff who cannot approve their own will appear here.</span>
+            <AppIcon Name="check-circle" /><strong>Nothing waiting</strong>
         </div>
     }
     else
@@ -76,9 +74,9 @@
                                    value="@NoteFor(request.RequestId)"
                                    @oninput="e => SetNote(request.RequestId, e.Value?.ToString())" />
                             <button type="button" class="action-button" disabled="@working"
-                                    @onclick="() => RejectAsync(request)">Reject</button>
+                                    @onclick="() => RejectAsync(request)"><AppIcon Name="close" /> Reject</button>
                             <button type="button" class="search-action" disabled="@working"
-                                    @onclick="() => ApproveAsync(request)">Approve &amp; apply</button>
+                                    @onclick="() => ApproveAsync(request)"><AppIcon Name="check" /> Approve</button>
                         </div>
                     }
                     else if (pending && request.RequestedBy == CurrentUserId)

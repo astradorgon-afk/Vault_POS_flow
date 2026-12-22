@@ -67,10 +67,10 @@
                             </button>
                         </div>
                         @* A wedge scanner types wherever focus is, so it needs no row. *@
-                        <p class="scanner-help">Handheld scanner? Click anywhere outside a field, then scan.</p>
                         <p class="damage-help">Usable = arrived − damaged and anything reported as an issue.</p>
 
                         <ScanTarget OnScan="OnScannedAsync" Enabled="@(!saving)" />
+                        <CameraScanner @ref="scanner" ShowButton="false" Enabled="@(!saving && unknownCode is null)" Result="@message" />
 
                         <div class="table-head" aria-hidden="true">
                             <span>Product</span><span>Due</span><span>Arrived</span><span>Damaged</span><span>Actions</span>
@@ -118,7 +118,7 @@
                                     </div>
 
                                     <div class="action-stack">
-                                        <button type="button" class="row-scan" @onclick="() => OpenScan(line)"
+                                        <button type="button" class="row-scan" data-opens-scanner @onclick="@(() => scanner?.Open($"{line.Name} · {line.OrderLine.ProductSku}"))"
                                                 aria-label="Scan barcode for @line.Name">
                                             <AppIcon Name="camera" /> Scan barcode
                                         </button>
@@ -146,7 +146,7 @@
 
                 <section class="card history">
                     <div class="card-head">
-                        <div><div class="eyebrow">Recorded stock</div><h2>Delivery history</h2></div>
+                        <div><h2>Delivery history</h2></div>
                         <span class="count">@receipts.Count @(receipts.Count == 1 ? "delivery" : "deliveries")</span>
                     </div>
                     @if (receipts.Count == 0)
@@ -284,32 +284,13 @@
             </footer>
         </div>
     }
-    else if (scanLine is { } scanning)
-    {
-        <div class="dlg-scrim" @onclick="CloseDialogs"></div>
-        <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="scan-title">
-            <h2 id="scan-title">Scan product barcode</h2>
-            <p class="dlg-product">@scanning.Name <i aria-hidden="true">·</i> @scanning.OrderLine.ProductSku</p>
-            <p class="dlg-lead">Point the camera at this product's barcode. A matching scan adds one arrived unit.</p>
-            <CameraScanner Enabled="@(!saving)" />
-            <label class="field">Barcode value
-                <input type="text" inputmode="numeric" class="code-input" placeholder="Enter barcode value"
-                       autocomplete="off" @bind="scanCode" @bind:event="oninput"
-                       @onkeydown="e => OnScanCodeKeyAsync(e)" /></label>
-            <footer>
-                <button type="button" class="btn" @onclick="CloseDialogs">Close</button>
-                <button type="button" class="btn primary" disabled="@string.IsNullOrWhiteSpace(scanCode)"
-                        @onclick="SubmitScanCodeAsync">Add one unit</button>
-            </footer>
-        </div>
-    }
     else if (issueLine is { } issuing)
     {
         <div class="dlg-scrim" @onclick="CloseDialogs"></div>
         <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="issue-title">
             <h2 id="issue-title">Report an issue</h2>
             <p class="dlg-product">@issuing.Name</p>
-            <p class="dlg-lead">These come out of the usable count and are quarantined rather than shelved.</p>
+            <p class="dlg-lead">Quarantined, not shelved.</p>
             <div class="dlg-pair">
                 <label class="field">Wrong item
                     <input type="number" min="0" step="1" inputmode="numeric"
@@ -333,7 +314,7 @@
         <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="batch-title">
             <h2 id="batch-title">Batch &amp; dates</h2>
             <p class="dlg-product">@batching.Name</p>
-            <p class="dlg-lead">Taken from the carton. Expiry drives which stock is sold first.</p>
+            <p class="dlg-lead">From the carton. Earliest expiry sells first.</p>
             <label class="field">Lot number
                 <input type="text" maxlength="80" placeholder="Enter lot number" @bind="batching.LotNumber" /></label>
             <div class="dlg-pair">
@@ -508,17 +489,9 @@
 
     // One line is worked at a time, so a single set of fields serves all three
     // dialogs and only one can be open.
-    private ReceiptLineInput? scanLine;
+    private CameraScanner? scanner;
     private ReceiptLineInput? issueLine;
     private ReceiptLineInput? batchLine;
-    private string scanCode = string.Empty;
-
-    private void OpenScan(ReceiptLineInput line)
-    {
-        CloseDialogs();
-        scanLine = line;
-        scanCode = string.Empty;
-    }
 
     private void OpenIssue(ReceiptLineInput line)
     {
@@ -534,7 +507,6 @@
 
     private void CloseDialogs()
     {
-        scanLine = null;
         issueLine = null;
         batchLine = null;
     }
@@ -583,31 +555,6 @@
             NumberStyles.Number,
             CultureInfo.InvariantCulture,
             out decimal parsed) ? parsed : fallback;
-
-    /// <summary>
-    /// Adds the code typed in the scan dialog, for a camera that will not open
-    /// or a barcode too scuffed to read.
-    /// </summary>
-    /// <remarks>
-    /// It runs the scan path rather than trusting the row it was opened from, so
-    /// a code belonging to another line is still credited correctly and an
-    /// unknown one still offers to capture the product.
-    /// </remarks>
-    private async Task SubmitScanCodeAsync()
-    {
-        string code = BarcodeText.Clean(scanCode);
-        if (code.Length == 0)
-        {
-            return;
-        }
-
-        scanCode = string.Empty;
-        CloseDialogs();
-        await CountScannedAsync(new BarcodeScan(code, ScanSource.Simulated, DateTimeOffset.UtcNow));
-    }
-
-    private Task OnScanCodeKeyAsync(KeyboardEventArgs e)
-        => e.Key == "Enter" ? SubmitScanCodeAsync() : Task.CompletedTask;
 
     private bool CanRecord => lines.Any(line => line.Received > 0) &&
         lines.All(line => line.Received >= 0 && line.Damaged >= 0 && line.WrongItem >= 0 &&

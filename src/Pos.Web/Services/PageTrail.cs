@@ -79,7 +79,7 @@ public sealed class PageTrail(NavigationManager navigation)
         _ when path.StartsWith("inventory/timeline/", StringComparison.Ordinal) => new("Inventory", "Movement chain", new NavCrumb("Stock levels", "inventory/stock")),
         "reports" => new("Stores", "Daily reports", null),
         "catalog" => new("Catalogue", "Products & barcodes", null),
-        "catalog/change-requests" => new("Catalogue", "Catalogue approvals", null),
+        "catalog/change-requests" => new("Catalogue", "Product changes", null),
         _ when path.StartsWith("catalog/products/", StringComparison.Ordinal) => new("Catalogue", "Product", Catalogue),
         "inventory/exceptions" => new("Inventory", "Failed attempts", null),
         "purchasing" => new("Purchasing", "Purchase orders", null),

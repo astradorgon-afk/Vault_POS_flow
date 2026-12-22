@@ -180,13 +180,8 @@
 .cs-dlg-product{margin:0 0 4px;color:#17382d;font-size:.82rem;font-weight:600}
 .cs-dlg-product i{padding:0 6px;color:#b8c3ba;font-style:normal}
 .cs-dlg-lead{margin:0 0 18px;color:#73817b;font-size:.76rem;line-height:1.6}
-.cs-dlg .cs-code-input{font-family:ui-monospace,Consolas,monospace;letter-spacing:.04em}
 .cs-dlg footer{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
 .cs-dlg-status{margin-right:auto;color:#73817b;font-size:.72rem;text-align:left}
-.cs-dlg .camera-scanner{margin:0 0 16px}
-.cs-dlg .camera-open{width:100%;min-height:42px;border:1px solid #d6e0d9;border-radius:7px;background:#edf5ef;color:#1b634b;font-size:.78rem;font-weight:600}
-.cs-dlg .camera-open:hover:not(:disabled){background:#e0eee3}
-.cs-dlg .camera-panel{width:100%}
 
 @media(max-width:1100px){
     .cs-layout{grid-template-columns:1fr}

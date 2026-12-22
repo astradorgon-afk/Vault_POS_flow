@@ -12,23 +12,12 @@
 <div class="office-head">
     <div>
         <h1 class="office-title">Transfers</h1>
-        <p class="office-lead">@visibleTransfers.Count transfer@(visibleTransfers.Count == 1 ? "" : "s")@(searchedLabel.Length > 0 ? $" · {searchedLabel}" : "")</p>
     </div>
     <div class="head-pickers">
-        <label class="location-picker">
-            <span>State</span>
-            <select @bind="selectedStatus">
-                <option value="">All states</option>
-                @foreach (string statusName in StatusNames)
-                {
-                    <option value="@statusName">@SplitWords(statusName)</option>
-                }
-            </select>
-        </label>
         @if (CanViewTransfers && CanRequestTransfers)
         {
             <button type="button" class="po-btn @(showNew ? null : "primary")" aria-expanded="@(showNew ? "true" : "false")" aria-controls="new-transfer" @onclick="() => showNew = !showNew">
-                @(showNew ? "Close" : "+ New transfer")
+                <AppIcon Name="@(showNew ? "close" : "plus")" /> @(showNew ? "Close" : "New transfer")
             </button>
         }
     </div>
@@ -49,13 +38,21 @@ else
         <div class="pos-message" role="status">@message</div>
     }
 
+    <nav class="stage-chips" aria-label="Filter transfers">
+        @foreach ((string stage, string icon, string label) in StageFilters)
+        {
+            int count = transfers.Count(transfer => stage.Length == 0 || TransferStage.Of(transfer.Status) == stage);
+            <button type="button" class="@(selectedStage == stage ? "is-on" : null)" aria-pressed="@(selectedStage == stage ? "true" : "false")"
+                    @onclick="() => selectedStage = stage"><AppIcon Name="@icon" /> @label <b>@count</b></button>
+        }
+    </nav>
+
     <div class="transfers-flow">
     @if (CanRequestTransfers && showNew)
     {
         <section class="open-count" id="new-transfer">
             <div class="open-count-title">
-                <strong>New transfer</strong>
-                <span>Saved as a draft for review. Stock becomes available at the destination once dispatched.</span>
+                <div class="title-line"><strong>New transfer</strong><HelpTip Topic="New transfer">Saved as a draft for review. Stock becomes available at the destination once it is received there.</HelpTip></div>
             </div>
             <div class="open-count-fields">
                 @if (SourceKnown)
@@ -99,12 +96,7 @@ else
                 </label>
             </details>
             <ScanTarget OnScan="OnScannedAsync" Enabled="@(CanScanIntoDraft && !creating)" />
-            <CameraScanner Enabled="@(CanScanIntoDraft && !creating)" />
-            <div class="scan-strip" role="status">
-                <span class="scan-strip-mark" aria-hidden="true">▥</span>
-                <span>Each scan adds one.</span>
-                
-            </div>
+            <CameraScanner Enabled="@(CanScanIntoDraft && !creating)" Result="@message" />
             <div class="transfer-lines">
                 @for (int index = 0; index < draftLines.Count; index++)
                 {
@@ -186,7 +178,7 @@ else
         }
         else if (visibleTransfers.Count == 0)
         {
-            <div class="results-empty"><strong>No transfers to show.</strong><span>Try another state, or create a new transfer.</span></div>
+            <div class="results-empty"><strong>No transfers here.</strong></div>
         }
         else
         {
@@ -200,11 +192,7 @@ else
                         <tr class="office-row-click" @key="transfer.Id" @onclick="() => OpenTransfer(transfer.Id)">
                             <td class="sale-number rt-primary"><a href="@($"/transfers/{transfer.Id:D}")" @onclick:stopPropagation="true">@(string.IsNullOrWhiteSpace(transfer.Number) ? $"Draft {TransferLabels.ShortId(transfer.Id)}" : transfer.Number)</a></td>
                             <td data-label="Status">
-                                <span class="@StatusChipClass(transfer.Status)">@SplitWords(transfer.Status)</span>
-                                @if (AwaitingReceive(transfer.Status) && CanReceive)
-                                {
-                                    <span class="status-chip sc-dispatched">awaiting receipt</span>
-                                }
+                                <StatusBadge Status="@transfer.Status" />
                             </td>
                             <td class="rt-wide" data-label="Route">@LocationLabel(transfer.SourceLocationId) → @LocationLabel(transfer.DestinationLocationId)</td>
                             <td data-label="Lines">@transfer.LineCount</td>
@@ -225,11 +213,17 @@ else
 </div>
 
 @code {
-    private static readonly string[] StatusNames =
+    private static string Money(decimal value)
+        => value.ToString("C", CultureInfo.GetCultureInfo("en-PH"));
+
+    private static readonly (string Stage, string Icon, string Label)[] StageFilters =
     [
-        "Draft", "Submitted", "InReview", "Approved", "Picking", "Ready",
-        "Dispatched", "PartiallyReceived", "Received", "Closed", "Cancelled",
-        "PendingCentralReview",
+        (string.Empty, "list", "All"),
+        (TransferStage.Draft, "edit", "Draft"),
+        (TransferStage.Review, "clock", "To approve"),
+        (TransferStage.Send, "box-out", "To send"),
+        (TransferStage.Transit, "truck", "On the way"),
+        (TransferStage.Done, "check-circle", "Done"),
     ];
 
     private sealed record DraftLine(long Marker, Guid? ProductId, decimal Quantity, string Search = "");
@@ -243,8 +237,15 @@ else
     private Guid? sourceLocationId;
     private Guid? destinationLocationId;
     private string preApprovalTokenId = string.Empty;
-    private string selectedStatus = string.Empty;
-    private string searchedLabel = string.Empty;
+    private string selectedStage = string.Empty;
+
+    // Links from the overview open the page on the right group, or on a new form.
+    [SupplyParameterFromQuery(Name = "show")]
+    private string? OpenOnStage { get; set; }
+
+    [SupplyParameterFromQuery(Name = "new")]
+    private bool StartNew { get; set; }
+
     private bool showNew;
 
     private bool locationsLoading = true;
@@ -255,18 +256,14 @@ else
 
     private bool CanViewTransfers => Session.HasPermission("transfer.view");
     private bool CanRequestTransfers => Session.HasPermission("transfer.request");
-    private bool CanReceive => Session.HasPermission("transfer.receive");
 
     private List<PosTransferSummary> visibleTransfers
     {
         get
         {
-            if (string.IsNullOrWhiteSpace(selectedStatus))
-            {
-                return transfers;
-            }
-
-            return transfers.Where(t => string.Equals(t.Status, selectedStatus, StringComparison.Ordinal)).ToList();
+            return selectedStage.Length == 0
+                ? transfers
+                : [.. transfers.Where(transfer => TransferStage.Of(transfer.Status) == selectedStage)];
         }
     }
 
@@ -323,6 +320,12 @@ else
             return;
         }
 
+        if (OpenOnStage is { } wanted && StageFilters.Any(filter => filter.Stage == wanted))
+        {
+            selectedStage = wanted;
+        }
+
+        showNew = StartNew && CanRequestTransfers;
         await LoadLocationsAsync();
         if (CanRequestTransfers)
         {
@@ -415,9 +418,6 @@ else
                 transfer.Mode != "StoreRestock" &&
                 (Session.CanUseInventoryLocation(transfer.SourceLocationId) ||
                  Session.CanUseInventoryLocation(transfer.DestinationLocationId))));
-            searchedLabel = string.IsNullOrWhiteSpace(selectedStatus)
-                ? "all states"
-                : SplitWords(selectedStatus);
         }
         catch (HttpRequestException)
         {
@@ -622,39 +622,5 @@ else
         return location?.Code ?? locationId.ToString("D", CultureInfo.InvariantCulture)[..8];
     }
 
-    private static bool AwaitingReceive(string status)
-        => status is "Dispatched" or "PartiallyReceived";
 
-    private static string SplitWords(string value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return value;
-        }
-
-        return string.Concat(value.Select((character, index) =>
-            index > 0 && char.IsUpper(character)
-                ? $" {char.ToLowerInvariant(character)}"
-                : character.ToString()));
-    }
-
-    private static string Money(decimal value)
-        => value.ToString("C", CultureInfo.GetCultureInfo("en-PH"));
-
-    private static string StatusChipClass(string status) => status switch
-    {
-        "Draft" => "status-chip sc-draft",
-        "Submitted" => "status-chip sc-submitted",
-        "InReview" => "status-chip sc-in-review",
-        "Approved" => "status-chip sc-approved",
-        "Picking" => "status-chip sc-picking",
-        "Ready" => "status-chip sc-ready",
-        "Dispatched" => "status-chip sc-dispatched",
-        "PartiallyReceived" => "status-chip sc-partially-received",
-        "Received" => "status-chip sc-received",
-        "Closed" => "status-chip sc-closed",
-        "Cancelled" => "status-chip sc-cancelled",
-        "PendingCentralReview" => "status-chip sc-pending-central-review",
-        _ => "status-chip",
-    };
 }

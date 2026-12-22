@@ -43,6 +43,9 @@ const scanPlans = [
 async function scanFrame(video, dotnet, session) {
     if (session.closed) { return; }
 
+    // The page can go away without closing the scanner; never leave the camera on.
+    if (!video.isConnected) { stop(video); return; }
+
     if (!session.delivering && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth && video.videoHeight) {
         const width = video.videoWidth;
         const height = video.videoHeight;
@@ -67,7 +70,10 @@ async function scanFrame(video, dotnet, session) {
                 session.lastCode = code;
                 session.delivering = true;
                 dotnet.invokeMethodAsync('OnCameraBarcode', code)
-                    .then(() => window.vaultflowScanBeep?.())
+                    .then(() => {
+                        window.vaultflowScanBeep?.();
+                        navigator.vibrate?.(60);
+                    })
                     .catch(() => {
                         // A temporary connection failure must not block this code forever.
                         if (!session.closed && session.lastCode === code) { session.lastCode = null; }
@@ -170,6 +176,34 @@ export async function start(video, dotnet, deviceId = null) {
         }
         return { error: 'The camera could not start. Check that another app is not using it, then try again.' };
     }
+}
+
+// The scanner is a native modal: it sits above every page and panel, keeps focus
+// inside, and closes on Escape or the phone's back button. Closing is handled
+// here, so the camera stops at once even when the connection is slow.
+export function openDialog(dialog, video, dotnet) {
+    if (!dialog || dialog.open) { return; }
+
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', event => { pressedOutside = event.target === dialog; });
+    dialog.addEventListener('click', event => {
+        if ((pressedOutside && event.target === dialog) || event.target.closest?.('[data-scan-close]')) {
+            dialog.close();
+        }
+    });
+    dialog.addEventListener('close', () => {
+        stop(video);
+        dotnet.invokeMethodAsync('OnScannerClosed').catch(() => { /* The page is already gone. */ });
+    }, { once: true });
+    dialog.showModal();
+
+    // Not a button: a handheld scanner's Enter would press it.
+    dialog.focus();
+}
+
+export function closeDialog(dialog, video) {
+    stop(video);
+    if (dialog?.open) { dialog.close(); }
 }
 
 export function rearm(video) {

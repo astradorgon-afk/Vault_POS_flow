@@ -11,14 +11,13 @@
 
 <div class="office-head counts-head">
     <div>
-        <h1 class="office-title">Stock counts</h1>
-        <p class="office-lead">Approving a count posts its variance to stock.</p>
+        <div class="title-line"><h1 class="office-title">Stock counts</h1><HelpTip Topic="Stock counts">Open a sheet, count the shelves, submit. Approving a count posts its variance to stock.</HelpTip></div>
     </div>
     @if (CanViewInventory && CanCount)
     {
         <button type="button" class="counts-new @(showNew ? "is-open" : null)" aria-expanded="@(showNew ? "true" : "false")"
                 aria-controls="new-count" @onclick="ToggleNew" disabled="@(selectedLocationId is null)">
-            @(showNew ? "Close" : "+ New count")
+            <AppIcon Name="@(showNew ? "close" : "plus")" /> @(showNew ? "Close" : "New count")
         </button>
     }
 </div>
@@ -59,7 +58,7 @@ else
         </div>
         <button type="button" class="counts-refresh" @onclick="LoadCountsAsync" disabled="@(loading || selectedLocationId is null)"
                 title="Refresh" aria-label="Refresh counts">
-            <AppIcon Name="sync" />
+            <AppIcon Name="refresh" />
         </button>
     </section>
 
@@ -73,14 +72,13 @@ else
         <section id="new-count" class="counts-new-panel" aria-labelledby="new-count-title">
             <header>
                 <h2 id="new-count-title">New count at @StoreLabel</h2>
-                <p>Pick what the sheet covers. A manager can count and approve their own store end-to-end.</p>
             </header>
             <div class="counts-kinds" role="radiogroup" aria-label="What to count">
                 @foreach (CountKindOption option in KindOptions)
                 {
                     <button type="button" role="radio" class="counts-kind @(selectedKind == option.Value ? "is-on" : null)"
                             aria-checked="@(selectedKind == option.Value ? "true" : "false")" @onclick="() => ChooseKind(option.Value)">
-                        <strong>@option.Label</strong>
+                        <AppIcon Name="@option.Icon" /><strong>@option.Label</strong>
                         <span>@option.Hint</span>
                     </button>
                 }
@@ -153,7 +151,7 @@ else
                                 <a href="@($"/inventory/counts/{count.Id:D}")" @onclick:stopPropagation="true">@count.Number</a>
                                 <small>@SplitWords(count.Kind)</small>
                             </td>
-                            <td data-label="Status"><span class="@StatusChipClass(count.Status)">@SplitWords(count.Status)</span></td>
+                            <td data-label="Status"><StatusBadge Status="@count.Status" /></td>
                             <td class="counted-td" data-label="Progress">
                                 <div class="counted-cell">
                                     <span>@count.CountedLines.ToString("N0", CultureInfo.InvariantCulture) of @count.Lines.ToString("N0", CultureInfo.InvariantCulture) lines</span>
@@ -182,18 +180,18 @@ else
     [
         (string.Empty, "All"),
         ("Counting", "Counting"),
-        ("PendingApproval", "Awaiting approval"),
+        ("PendingApproval", "To approve"),
         ("Posted", "Posted"),
         ("Cancelled", "Cancelled"),
     ];
 
-    private sealed record CountKindOption(int Value, string Label, string Hint);
+    private sealed record CountKindOption(int Value, string Icon, string Label, string Hint);
 
     private static readonly CountKindOption[] KindOptions =
     [
-        new(KindFullPhysical, "Full physical", "Every product at the store."),
-        new(KindCycle, "Cycle", "One category, on a rotation."),
-        new(KindCategory, "Category", "One category, as a one-off."),
+        new(KindFullPhysical, "store", "Everything", "Full physical count"),
+        new(KindCycle, "sync", "Cycle", "A category, on rotation"),
+        new(KindCategory, "tag", "Category", "A category, just once"),
     ];
 
     private readonly List<PosLocation> locations = [];
@@ -255,11 +253,32 @@ else
 
         // The page opens on the session's store, or the first one, so a list of
         // sheets is the first thing it shows; the picker switches between them.
+        if (OpenAtStore is { } store && locations.Any(location => location.Id == store))
+        {
+            selectedLocationId = store;
+        }
+
+        if (OpenOnStatus is { } wanted && StatusTabs.Any(tab => tab.Status == wanted))
+        {
+            selectedStatus = wanted;
+        }
+
+        showNew = StartNew && CanCount;
         if (selectedLocationId is not null)
         {
             await LoadCountsAsync();
         }
     }
+
+    // Links from the overview open the page already on the right sheets.
+    [SupplyParameterFromQuery(Name = "store")]
+    private Guid? OpenAtStore { get; set; }
+
+    [SupplyParameterFromQuery(Name = "show")]
+    private string? OpenOnStatus { get; set; }
+
+    [SupplyParameterFromQuery(Name = "new")]
+    private bool StartNew { get; set; }
 
     private async Task LoadLocationsAsync()
     {
@@ -426,12 +445,4 @@ else
     private static double Percent(PosInventoryCountSummary count)
         => count.Lines == 0 ? 0d : count.CountedLines * 100d / count.Lines;
 
-    private static string StatusChipClass(string status) => status switch
-    {
-        "Counting" => "status-chip sc-counting",
-        "PendingApproval" => "status-chip sc-pending-approval",
-        "Posted" => "status-chip sc-posted",
-        "Cancelled" => "status-chip sc-cancelled",
-        _ => "status-chip",
-    };
 }

@@ -113,6 +113,7 @@ else
 
                     @* A wedge scanner types wherever focus is, so it needs no row. *@
                     <ScanTarget OnScan="OnScannedAsync" Enabled="@(!busy)" />
+                    <CameraScanner @ref="scanner" ShowButton="false" Enabled="@(!busy)" Result="@scanNote" />
                 }
 
                 @* On a full physical the sheet runs to hundreds of lines. Finding one
@@ -156,7 +157,7 @@ else
                     {
                         <div class="cs-empty">
                             <strong>No lines match.</strong>
-                            <p>Clear the search, pick another category, or choose a different set of lines.</p>
+                            <p>Try another search or category.</p>
                         </div>
                     }
                     else
@@ -220,7 +221,7 @@ else
                                 <div class="cs-actions">
                                     @if (IsCounting && CanCount)
                                     {
-                                        <button type="button" class="cs-row-scan" @onclick="() => OpenScan(line)" title="Scan barcode"
+                                        <button type="button" class="cs-row-scan" data-opens-scanner @onclick="() => OpenScan(line)" title="Scan barcode"
                                                 aria-label="Scan barcode for @ProductDisplayName(line.ProductId)">
                                             <AppIcon Name="camera" />
                                         </button>
@@ -357,28 +358,6 @@ else
                 <button type="button" class="cs-btn" @onclick="ToggleReject" disabled="@busy">Send back</button>
                 <button type="button" class="cs-btn cs-primary" @onclick="ToggleApprove" disabled="@busy"><AppIcon Name="check" /> Approve</button>
             }
-        </div>
-    }
-
-    @* Rendered by the app rather than a native dialog, which would need interop. *@
-    @if (scanLine is { } scanning)
-    {
-        <div class="cs-dlg-scrim" @onclick="CloseScan"></div>
-        <div class="cs-dlg" role="dialog" aria-modal="true" aria-labelledby="count-scan-title">
-            <h2 id="count-scan-title">Scan product barcode</h2>
-            <p class="cs-dlg-product">@ProductDisplayName(scanning.ProductId) <i aria-hidden="true">·</i> @(ProductSku(scanning.ProductId) ?? $"Line {scanning.LineNo}")</p>
-            <p class="cs-dlg-lead">Point the camera at this product's barcode. Each scan adds one unit to the line it belongs to, whichever row it was opened from.</p>
-            <CameraScanner Enabled="@(!busy)" />
-            <label class="cs-field">Barcode value
-                <input type="text" inputmode="numeric" class="cs-code-input" placeholder="Enter barcode value"
-                       autocomplete="off" @bind="scanCode" @bind:event="oninput"
-                       @onkeydown="OnScanCodeKeyAsync" /></label>
-            <footer>
-                <span class="cs-dlg-status">@(scanNote ?? "Ready to scan.")</span>
-                <button type="button" class="cs-btn" @onclick="CloseScan">Done</button>
-                <button type="button" class="cs-btn cs-primary" disabled="@string.IsNullOrWhiteSpace(scanCode)"
-                        @onclick="SubmitScanCodeAsync">Add one unit</button>
-            </footer>
         </div>
     }
 

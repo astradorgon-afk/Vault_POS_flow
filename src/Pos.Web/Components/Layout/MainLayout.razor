@@ -6,10 +6,13 @@
 @inject UserSession Session
 @inject PageTrail Trail
 @inject KeyboardScanListener Scanner
+@inject WorkspaceAccess Access
+@inject PendingWork Work
+@inject IJSRuntime JS
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<div class="app-shell" @onkeydown="OnShellKeyDown">
+<div class="app-shell @(railed ? "is-railed" : null)" @onkeydown="OnShellKeyDown">
     <aside id="primary-navigation" class="sidebar @(navigationOpen ? "is-open" : string.Empty)">
         <NavMenu OnNavigate="CloseNavigation" />
     </aside>
@@ -25,12 +28,16 @@
             <button class="menu-button" type="button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded="@(navigationOpen ? "true" : "false")" @onclick="ToggleNavigation">
                 <AppIcon Name="menu" />
             </button>
+            <button class="rail-toggle" type="button" aria-controls="primary-navigation" aria-expanded="@(railed ? "false" : "true")"
+                    title="@(railed ? "Expand menu" : "Collapse menu")" aria-label="@(railed ? "Expand menu" : "Collapse menu")" @onclick="ToggleRailAsync">
+                <AppIcon Name="panel" />
+            </button>
 
             <div class="workspace-context">
                 @if (place.Parent is { } parent)
                 {
                     <a class="page-back" href="@parent.Href" title="Back to @parent.Label" aria-label="Back to @parent.Label">
-                        <span aria-hidden="true">←</span><em>Back</em>
+                        <AppIcon Name="arrow-left" />
                     </a>
                 }
                 <nav class="page-trail" aria-label="Breadcrumb">
@@ -106,12 +113,16 @@
                     <NavLink class="tab-item" href="@tab.Href" Match="@(tab.Href.Length == 0 ? NavLinkMatch.All : NavLinkMatch.Prefix)">
                         <AppIcon Name="@tab.Icon" />
                         <span>@tab.Label</span>
+                        @if (Work.CountFor(tab.Href) > 0)
+                        {
+                            <b class="tab-badge" aria-hidden="true"></b>
+                        }
                     </NavLink>
                 }
                 <button type="button" class="tab-item @(navigationOpen ? "active" : null)" aria-expanded="@(navigationOpen ? "true" : "false")" aria-controls="primary-navigation" @onclick="ToggleNavigation">
                     <AppIcon Name="menu" />
                     <span>More</span>
-                    @if (Notifications.UnreadCount > 0)
+                    @if (Notifications.UnreadCount > 0 || Work.Items.Count > 0)
                     {
                         <b class="tab-badge" aria-hidden="true"></b>
                     }
@@ -128,6 +139,7 @@
 
 @code {
     private bool navigationOpen;
+    private bool railed;
 
     private void OnShellKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
@@ -155,6 +167,7 @@
     protected override void OnInitialized()
     {
         Notifications.Changed += OnNotificationsChanged;
+        Work.Changed += OnNotificationsChanged;
         OfflineNotice.Changed += OnNotificationsChanged;
         Navigation.LocationChanged += OnLocationChanged;
         Trail.Changed += OnNotificationsChanged;
@@ -164,7 +177,19 @@
     {
         if (firstRender)
         {
+            try
+            {
+                // The icons-only menu is a per-browser choice, like a window size.
+                railed = await JS.InvokeAsync<string?>("localStorage.getItem", RailKey) == "1";
+                StateHasChanged();
+            }
+            catch (JSException)
+            {
+                // Storage is blocked; the full menu is the safe default.
+            }
+
             await Notifications.InitializeAsync();
+            await Work.RefreshAsync();
             try
             {
                 await Scanner.StartAsync();
@@ -178,60 +203,38 @@
 
     private void ToggleNavigation() => navigationOpen = !navigationOpen;
 
+    private const string RailKey = "vaultflow.menu.rail";
+
+    private async Task ToggleRailAsync()
+    {
+        railed = !railed;
+        try
+        {
+            await JS.InvokeVoidAsync("localStorage.setItem", RailKey, railed ? "1" : "0");
+        }
+        catch (JSException)
+        {
+            // It still applies until the page is reloaded.
+        }
+    }
+
     // The four places this person uses most, by what they may do; the rest sit under More.
     private IEnumerable<Tab> Tabs
     {
         get
         {
             List<Tab> tabs = [new(string.Empty, "home", "Home")];
-            if (Session.HasPermission("transfer.view"))
-            {
-                tabs.Add(new("stores", "location", "Movement"));
-            }
+            // Daily work first, then looking things up.
+            if (Access.ApproveRestock) tabs.Add(new("restock/approvals", "check-circle", "Approve"));
+            else if (Access.FulfillRestock) tabs.Add(new("restock/fulfillment", "box-out", "Send"));
+            else if (Access.RequestRestock) tabs.Add(new("restock", "sale", "Restock"));
 
-            if (Session.HasPermission("sale.view"))
-            {
-                tabs.Add(new("analytics/products", "trend-up", "Analytics"));
-            }
-
-            if (Session.HasPermission("inventory.view"))
-            {
-                tabs.Add(new("inventory/stock", "box", "Stock"));
-            }
-
-            if (Session.Current?.User.Roles.Contains("Owner", StringComparer.Ordinal) == true &&
-                Session.HasPermission("transfer.approve"))
-            {
-                tabs.Add(new("restock/approvals", "check", "Approvals"));
-            }
-            else if (Session.WorkLocationKind == 0 &&
-                Session.Current?.User.Roles.Any(role => role is "MainInventoryManager" or "InventoryStaff") == true &&
-                Session.HasPermission("transfer.pick") && Session.HasPermission("transfer.dispatch"))
-            {
-                tabs.Add(new("restock/fulfillment", "box-out", "Fulfill"));
-            }
-            else if (Session.WorkLocationKind == 1 &&
-                Session.HasPermission("transfer.request") && Session.HasPermission("transfer.view"))
-            {
-                tabs.Add(new("restock", "box-in", "Restock"));
-            }
-
-            if (Session.HasPermission("purchase.view") && Session.HasPermission("purchase.receive"))
-            {
-                tabs.Add(new("receiving", "receipt", "Receiving"));
-            }
-
-            if (Session.HasPermission("purchase.view") &&
-                Session.Current?.User.Roles.Contains("Owner", StringComparer.Ordinal) == true)
-            {
-                tabs.Add(new("purchasing", "list", "Orders"));
-            }
-
-            if (Session.HasAnyPermission("user.manage", "role.manage"))
-            {
-                tabs.Add(new("admin/users", "people", "People"));
-            }
-
+            if (Access.Receiving && Access.IsOnSite) tabs.Add(new("receiving", "box-in", "Receive"));
+            if (Access.Inventory) tabs.Add(new("inventory/stock", "box", "Stock"));
+            if (Access.Purchasing) tabs.Add(new("purchasing", "receipt", "Orders"));
+            if (Access.Transfers) tabs.Add(new("transfers", "transfer", "Transfers"));
+            if (Access.Sales) tabs.Add(new("sales", "ledger", "Sales"));
+            if (Access.People) tabs.Add(new("admin/users", "people", "People"));
             tabs.Add(new("notifications", "bell", "Alerts"));
             return tabs.Take(4);
         }
@@ -246,6 +249,9 @@
     {
         navigationOpen = false;
         _ = InvokeAsync(StateHasChanged);
+
+        // Moving on usually means a task was just finished.
+        _ = InvokeAsync(() => Work.RefreshAsync());
     }
 
     private static string Initials(string? name) => string.Concat((name ?? "VF")
@@ -261,6 +267,7 @@
     public void Dispose()
     {
         Notifications.Changed -= OnNotificationsChanged;
+        Work.Changed -= OnNotificationsChanged;
         OfflineNotice.Changed -= OnNotificationsChanged;
         Navigation.LocationChanged -= OnLocationChanged;
         Trail.Changed -= OnNotificationsChanged;

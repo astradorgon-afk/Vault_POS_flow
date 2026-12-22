@@ -34,18 +34,6 @@
 .transfer-route-stop > small { color: var(--muted); font-size: .72rem; line-height: 1.4; overflow-wrap: anywhere; }
 .transfer-route-arrow { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; background: var(--signal-soft); color: var(--forest-bright); font-size: 1.05rem; font-weight: 800; }
 
-/* ---- In-transit notice --------------------------------------------------- */
-.tr-notice { display: flex; gap: 11px; margin-bottom: 17px; padding: 14px; border: 1px solid #c1e0d2; border-left: 3px solid #398a6d; border-radius: 10px; background: #e7f2ed; color: #617469; }
-.tr-notice-row { display: flex; gap: 11px; align-items: flex-start; width: 100%; }
-.tr-notice-row > div { display: grid; gap: 4px; min-width: 0; }
-.tr-notice-icon { color: #338268; font-size: 1.45rem; line-height: 1; }
-.tr-notice strong { color: var(--ink); font: 700 .78rem 'DM Sans', sans-serif; }
-.tr-notice p { margin: 0; color: #617469; font-size: .72rem; line-height: 1.6; }
-
-.restock-warehouse-step { display: grid; gap: 4px; margin-bottom: 17px; padding: 14px 16px; border: 1px solid var(--cyan-line); border-left: 3px solid var(--cyan); border-radius: 10px; background: var(--cyan-soft); }
-.restock-warehouse-step strong { color: var(--ink); font: 700 .78rem 'DM Sans'; }
-.restock-warehouse-step span { color: var(--muted); font-size: .72rem; line-height: 1.55; }
-
 /* ---- Review note --------------------------------------------------------- */
 .note-box { margin-bottom: 17px; padding: 12px 14px; border-left: 3px solid var(--cyan); border-radius: 0 10px 10px 0; background: var(--cyan-soft); color: var(--text-2); font-size: .82rem; }
 .note-box span { display: block; margin-bottom: 3px; color: var(--forest-bright); font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .09em; }

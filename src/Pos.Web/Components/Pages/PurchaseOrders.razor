@@ -15,25 +15,13 @@
         </div>
         @if (Session.HasPermission("purchase.create"))
         {
-            <a class="po-primary" href="purchasing/new">＋ &nbsp; New purchase order</a>
+            <a class="po-primary" href="purchasing/new"><AppIcon Name="plus" /> New order</a>
         }
     </header>
 
     @if (!string.IsNullOrWhiteSpace(message))
     {
         <div class="po-notice" role="status">@message</div>
-    }
-
-    @if (NeedsMyApproval.Count > 0)
-    {
-        <button type="button" class="po-banner" @onclick='() => SetStage("PendingApproval")'>
-            <span class="banner-symbol" aria-hidden="true">◷</span>
-            <span class="banner-body">
-                <strong>@NeedsMyApproval.Count order@(NeedsMyApproval.Count == 1 ? "" : "s") need@(NeedsMyApproval.Count == 1 ? "s" : "") your approval</strong>
-                <small>@PurchasingText.Money(NeedsMyApproval.Sum(o => o.GrandTotal)) awaiting review</small>
-            </span>
-            <b class="banner-chevron" aria-hidden="true">›</b>
-        </button>
     }
 
     <section>
@@ -176,6 +164,9 @@
     private Guid? destinationFilter;
     private int page = 1;
 
+    [SupplyParameterFromQuery(Name = "stage")]
+    private string? OpenOnStage { get; set; }
+
     private Guid MyId => Session.Current?.User.Id ?? Guid.Empty;
 
     private bool CanApprove => Session.HasPermission("purchase.approve");
@@ -226,8 +217,13 @@
                 if (Session.CanUseInventoryLocation(location.Id)) locations[location.Id] = location;
             }
 
-            // Arriving with work to do: open on what needs a decision.
-            if (NeedsMyApproval.Count > 0)
+            // Arriving with work to do: open on what needs a decision, or on
+            // the stage the link asked for.
+            if (OpenOnStage is { } wanted && StageFilters.Any(filter => filter.Key == wanted))
+            {
+                stage = wanted;
+            }
+            else if (NeedsMyApproval.Count > 0)
             {
                 stage = "PendingApproval";
             }

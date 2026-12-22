@@ -8,7 +8,7 @@
 <PageTitle>Sync failures · VaultFlow</PageTitle>
 
 <section class="sync-page-head">
-    <div><h1>Sync failures</h1><p>Nothing is removed from the audit trail.</p></div>
+    <div><div class="title-line"><h1>Sync failures</h1><HelpTip Topic="Sync failures">Nothing is removed from the audit trail.</HelpTip></div></div>
 </section>
 
 @if (!CanManageSync)
@@ -27,7 +27,7 @@ else
     }
     @if (failures.Count == 0)
     {
-        <section class="sync-empty"><strong>No open failures.</strong><span>The synchronization queue is clear.</span></section>
+        <section class="sync-empty"><AppIcon Name="check-circle" /><strong>Everything is synced</strong></section>
     }
     else
     {

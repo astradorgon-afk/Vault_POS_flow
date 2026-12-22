@@ -6,7 +6,7 @@
 
     // A native click handler keeps the browser's user gesture for mobile audio.
     document.addEventListener('click', event => {
-        if (!event.target?.closest?.('.camera-open') || !AudioContextType) { return; }
+        if (!event.target?.closest?.('.camera-open, [data-opens-scanner]') || !AudioContextType) { return; }
         try {
             audioContext ??= new AudioContextType();
             if (audioContext.state !== 'running') {

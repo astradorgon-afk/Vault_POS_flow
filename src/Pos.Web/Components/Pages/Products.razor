@@ -74,7 +74,7 @@
                                placeholder="Scan or enter barcode number" />
                     </label>
                     <p class="field-note">Optional. Barcode must be unique across products.</p>
-                    <div class="barcode-camera"><CameraScanner Enabled="@(!working)" /></div>
+                    <div class="barcode-camera"><CameraScanner Enabled="@(!working)" CloseAfterScan /></div>
                     @if (barcodeTaken is { } owner)
                     {
                         <p class="form-warn is-blocking">
@@ -87,7 +87,7 @@
                     }
                     else if (!string.IsNullOrWhiteSpace(newBarcode))
                     {
-                        <p class="form-good">Free to use — nothing is registered against this code.</p>
+                        <p class="form-good">Free to use</p>
                     }
                 </section>
 
@@ -142,7 +142,6 @@
                         <label class="switch-row">
                             <span class="switch-copy">
                                 <strong>Batch tracked</strong>
-                                <small>Stock is held per delivery batch, and counted per batch.</small>
                             </span>
                             <input class="switch-input" type="checkbox" @bind="newTracksBatches" />
                             <span class="switch-track" aria-hidden="true"></span>
@@ -150,7 +149,6 @@
                         <label class="switch-row">
                             <span class="switch-copy">
                                 <strong>Has an expiry date</strong>
-                                <small>Expiry runs can quarantine it once it is past date.</small>
                             </span>
                             <input class="switch-input" type="checkbox" @bind="newTracksExpiry" />
                             <span class="switch-track" aria-hidden="true"></span>
@@ -169,7 +167,7 @@
                         <label class="field field-half">
                             <span class="field-label">Shelf life (days)</span>
                             <input type="number" min="1" @bind="newShelfLifeDays" placeholder="e.g. 365" />
-                            <small class="field-note">Recorded against the product. Expiry dates themselves are entered per delivery at goods receiving.</small>
+                            <small class="field-note">Dates are entered per delivery.</small>
                         </label>
                     }
                 </section>
@@ -250,7 +248,7 @@
                 @(looking ? "Looking…" : "Identify")
             </button>
         </div>
-        <CameraScanner Enabled="@(!looking)" />
+        <CameraScanner Enabled="@(!looking)" CloseAfterScan />
         @if (CatalogView.CheckDigitWarning(lookupCode) is { } typo)
         {
             <p class="code-desk-note">@typo</p>

@@ -199,7 +199,6 @@ else
 
                         <section class="nc-step @(StepRoleDone ? "done" : "")" aria-labelledby="nc-role">
                             <h3 id="nc-role"><span class="nc-num">@(StepRoleDone ? "✓" : "2")</span> What is their job?</h3>
-                            <p class="pr-note">Pick the one that fits. Most people need only one.</p>
                             @if (roles.Count == 0)
                             {
                                 <p class="pr-note">The list of jobs could not be loaded.</p>
@@ -227,7 +226,7 @@ else
                             }
                             else
                             {
-                                <p class="pr-note">Their registers and store permissions work only at the places you tick. The first one ticked is their home location.</p>
+                                <p class="pr-note">They work only at the places you tick. The first is home.</p>
                             }
                             <div class="pr-locations">
                                 @foreach (PosLocation location in AssignableLocations)
@@ -248,13 +247,12 @@ else
 
                         <section class="nc-step @(StepSignInDone ? "done" : "")" aria-labelledby="nc-signin">
                             <h3 id="nc-signin"><span class="nc-num">@(StepSignInDone ? "✓" : "4")</span> How do they sign in?</h3>
-                            <p class="pr-note">Set a first password and give it to them privately.</p>
+                            <p class="pr-note">Give it to them privately.</p>
                             <div class="nc-password">
                                 <input type="@(showCreatePassword ? "text" : "password")" aria-label="Password" @bind="createPassword" @bind:event="oninput" autocomplete="new-password" spellcheck="false" placeholder="Their first password" />
                                 <button type="button" class="pr-btn" @onclick="() => showCreatePassword = !showCreatePassword">@(showCreatePassword ? "Hide" : "Show")</button>
                                 <button type="button" class="pr-btn" @onclick="GeneratePassword">Generate</button>
                             </div>
-                            <p class="pr-note">Head office checks it against your password rules when you create the account.</p>
                             <label class="pr-field nc-tier">
                                 <span>Approval limit</span>
                                 <select @bind="createApprovalTier" @bind:after="() => tierTouched = true">
@@ -349,7 +347,7 @@ else
                                             <button type="button" class="pr-btn primary" @onclick="SaveUserLocationsAsync" disabled="@savingLocations">@(savingLocations ? "Saving…" : "Save locations")</button>
                                         }
                                     </div>
-                                    <p class="pr-note">Registers at a ticked location accept this person's sign-in. The <strong>home</strong> location is where they usually work.</p>
+                                    <p class="pr-note">They can sign in at ticked places. <strong>Home</strong> is where they usually work.</p>
                                     @if (locations.Count == 0)
                                     {
                                         <p class="pr-note">The location directory is unavailable.</p>
@@ -428,7 +426,7 @@ else
 
                                 <div class="pr-card">
                                     <h3>Register PIN <small>@(detail.HasPin ? "A PIN is set" : "No PIN yet")</small></h3>
-                                    <p class="pr-note">A quick sign-in at an enrolled register. Six or more digits.</p>
+                                    <p class="pr-note">Six or more digits, for registers.</p>
                                     <div class="pr-inline">
                                         <input type="password" inputmode="numeric" autocomplete="off" aria-label="New PIN" placeholder="6+ digits" @bind="pinText" @bind:event="oninput" disabled="@IsSelf" />
                                         <button type="button" class="pr-btn primary" @onclick="SetPinAsync" disabled="@(settingPin || IsSelf || pinText.Length < 6 || !pinText.All(char.IsDigit))">@(settingPin ? "Saving…" : detail.HasPin ? "Replace PIN" : "Set PIN")</button>
@@ -441,7 +439,7 @@ else
 
                                 <div class="pr-card">
                                     <h3>Two-factor sign-in <small>@(detail.User.TwoFactorEnabled ? "Enrolled" : "Not enrolled")</small></h3>
-                                    <p class="pr-note">Resetting removes their authenticator; they enrol again at next sign-in. Use this when a phone is lost.</p>
+                                    <p class="pr-note">For a lost phone. They enrol again at next sign-in.</p>
                                     <div class="pr-inline">
                                         <input type="text" aria-label="Reason for resetting two-factor" placeholder="Reason (5+ characters)" @bind="twoFactorReason" @bind:event="oninput" disabled="@(IsSelf || !detail.User.TwoFactorEnabled)" />
                                         <button type="button" class="pr-btn" @onclick="ResetTwoFactorAsync" disabled="@(resettingTwoFactor || IsSelf || !detail.User.TwoFactorEnabled || twoFactorReason.Trim().Length < 5)">@(resettingTwoFactor ? "Resetting…" : "Reset two-factor")</button>

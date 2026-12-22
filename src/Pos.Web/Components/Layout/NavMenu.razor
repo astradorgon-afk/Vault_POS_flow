@@ -2,6 +2,8 @@
 @inject NavigationManager Navigation
 @inject NotificationStore Notifications
 @inject UserSession Session
+@inject WorkspaceAccess Access
+@inject PendingWork Work
 @inject IJSRuntime JS
 @implements IDisposable
 
@@ -14,114 +16,21 @@
 </div>
 
 <nav class="nav-stack" aria-label="Primary navigation">
-    <div class="nav-group">
-        <span class="nav-heading">Workspace</span>
-        <NavLink class="nav-link" href="" Match="NavLinkMatch.All" @onclick="NotifyNavigation"><AppIcon Name="home" /> <span>Overview</span></NavLink>
-        <NavLink class="nav-link" href="notifications" @onclick="NotifyNavigation">
-            <AppIcon Name="bell" /> <span>Notifications</span>
-            @if (Notifications.UnreadCount > 0)
-            {
-                <small>@Notifications.UnreadCount</small>
-            }
-        </NavLink>
-        @if (CanViewAudit)
-        {
-            <NavLink class="nav-link" href="admin/audit" @onclick="NotifyNavigation"><AppIcon Name="clock" /> <span>Activity log</span></NavLink>
-        }
-    </div>
-
-    @if (CanViewInventory || CanViewTransfers || CanReceivePurchasing || CanViewExceptions)
+    @foreach (NavGroup group in Groups)
     {
-        <div class="nav-group">
-            <span class="nav-heading">Inventory</span>
-            @if (CanViewInventory)
+        <div class="nav-group" role="group" aria-label="@group.Name">
+            <span class="nav-heading" aria-hidden="true">@group.Name</span>
+            @foreach (NavEntry entry in group.Entries)
             {
-                <NavLink class="nav-link" href="inventory/stock" @onclick="NotifyNavigation"><AppIcon Name="box" /> <span>Stock levels</span></NavLink>
-                <NavLink class="nav-link" href="inventory/counts" @onclick="NotifyNavigation"><AppIcon Name="count" /> <span>Stock counts</span></NavLink>
-            }
-            @if (CanViewTransfers)
-            {
-                <NavLink class="nav-link" href="transfers" @onclick="NotifyNavigation"><AppIcon Name="transfer" /> <span>Transfers</span></NavLink>
-            }
-            @if (CanApproveRestock)
-            {
-                <NavLink class="nav-link" href="restock/approvals" @onclick="NotifyNavigation"><AppIcon Name="check" /> <span>Restock approvals</span></NavLink>
-            }
-            @if (CanFulfillRestock)
-            {
-                <NavLink class="nav-link" href="restock/fulfillment" @onclick="NotifyNavigation"><AppIcon Name="box-out" /> <span>Restock fulfillment</span></NavLink>
-            }
-            @if (CanRequestRestock && !CanApproveRestock)
-            {
-                <NavLink class="nav-link" href="restock" @onclick="NotifyNavigation"><AppIcon Name="box-in" /> <span>Restock requests</span></NavLink>
-            }
-            @if (CanReceivePurchasing)
-            {
-                <NavLink class="nav-link" href="receiving" @onclick="NotifyNavigation"><AppIcon Name="receipt" /> <span>Goods receiving</span></NavLink>
-            }
-            @if (CanViewExceptions)
-            {
-                <NavLink class="nav-link" href="inventory/exceptions" @onclick="NotifyNavigation"><AppIcon Name="alert" /> <span>Failed attempts</span></NavLink>
-            }
-        </div>
-    }
-
-    @if (CanViewTransfers || CanViewSales || CanViewReports)
-    {
-        <div class="nav-group">
-            <span class="nav-heading">Stores</span>
-            @if (CanViewTransfers)
-            {
-                <NavLink class="nav-link" href="stores" @onclick="NotifyNavigation"><AppIcon Name="location" /> <span>Store movement</span></NavLink>
-            }
-            @if (CanViewSales)
-            {
-                <NavLink class="nav-link" href="sales" @onclick="NotifyNavigation"><AppIcon Name="ledger" /> <span>Sales ledger</span></NavLink>
-                <NavLink class="nav-link" href="analytics/products" @onclick="NotifyNavigation"><AppIcon Name="trend-up" /> <span>Product analytics</span></NavLink>
-            }
-            @if (CanViewReports)
-            {
-                <NavLink class="nav-link" href="reports" @onclick="NotifyNavigation"><AppIcon Name="report" /> <span>Daily reports</span></NavLink>
-            }
-        </div>
-    }
-
-    @if (CanViewCatalog)
-    {
-        <div class="nav-group">
-            <span class="nav-heading">Catalogue</span>
-            <NavLink class="nav-link" href="catalog" @onclick="NotifyNavigation"><AppIcon Name="list" /> <span>Products &amp; barcodes</span></NavLink>
-            <NavLink class="nav-link" href="catalog/change-requests" @onclick="NotifyNavigation"><AppIcon Name="check" /> <span>Catalogue approvals</span></NavLink>
-        </div>
-    }
-
-    @if (CanViewPurchasing)
-    {
-        <div class="nav-group">
-            <span class="nav-heading">Purchasing</span>
-            <NavLink class="nav-link" href="purchasing" @onclick="NotifyNavigation"><AppIcon Name="list" /> <span>Purchase orders</span></NavLink>
-        </div>
-    }
-
-    @if (CanViewLocations || CanViewAdministration || CanManageDevices || CanManageSync || CanViewAudit)
-    {
-        <div class="nav-group">
-            <span class="nav-heading">Administration</span>
-            @if (CanViewLocations)
-            {
-                <NavLink class="nav-link" href="admin/locations" @onclick="NotifyNavigation"><AppIcon Name="location" /> <span>Locations</span></NavLink>
-            }
-            @if (CanViewAdministration)
-            {
-                <NavLink class="nav-link" href="admin/users" @onclick="NotifyNavigation"><AppIcon Name="people" /> <span>People &amp; roles</span></NavLink>
-            }
-            @if (CanManageDevices)
-            {
-                <NavLink class="nav-link" href="admin/devices" @onclick="NotifyNavigation"><AppIcon Name="device" /> <span>Devices</span></NavLink>
-            }
-            @if (CanManageSync)
-            {
-                <NavLink class="nav-link" href="sync/failures" @onclick="NotifyNavigation"><AppIcon Name="sync" /> <span>Sync failures</span></NavLink>
+                int waiting = entry.Href == "notifications" ? Notifications.UnreadCount : Work.CountFor(entry.Href);
+                <NavLink class="nav-link" href="@entry.Href" title="@entry.Label" @key="entry.Href"
+                         Match="@(entry.Exact ? NavLinkMatch.All : NavLinkMatch.Prefix)" @onclick="NotifyNavigation">
+                    <AppIcon Name="@entry.Icon" /> <span>@entry.Label</span>
+                    @if (waiting > 0)
+                    {
+                        <small class="@(entry.Href == "notifications" ? null : "is-work")">@(waiting > 99 ? "99+" : waiting)<span class="visually-hidden"> @(entry.Href == "notifications" ? "unread" : "waiting for you")</span></small>
+                    }
+                </NavLink>
             }
         </div>
     }
@@ -131,7 +40,7 @@
     <Authorized>
         <div class="sidebar-footer">
             <strong title="@Session.Current?.User.DisplayName">@Session.Current?.User.DisplayName</strong>
-            <button class="sign-out" type="button" @onclick="SignOutAsync"><AppIcon Name="logout" /> Sign out</button>
+            <button class="sign-out" type="button" title="Sign out" aria-label="Sign out" @onclick="SignOutAsync"><AppIcon Name="logout" /></button>
         </div>
     </Authorized>
 </AuthorizeView>
@@ -142,41 +51,67 @@
     public EventCallback OnNavigate { get; set; }
 
     /// <summary>
-    /// The unread pill reads the shared feed, so this menu has to repaint when
-    /// the feed refreshes. Without the subscription the pill renders once at
-    /// first paint — before the feed loads — and then either stays missing or
-    /// keeps a stale number until something else happens to re-render it.
+    /// The counts read shared feeds, so this menu has to repaint when a feed
+    /// refreshes. Without the subscriptions they render once at first paint,
+    /// before the feeds load, and then stay missing or stale.
     /// </summary>
-    protected override void OnInitialized() => Notifications.Changed += OnNotificationsChanged;
+    protected override void OnInitialized()
+    {
+        Notifications.Changed += Repaint;
+        Work.Changed += Repaint;
+    }
 
-    private void OnNotificationsChanged() => _ = InvokeAsync(StateHasChanged);
+    private void Repaint() => _ = InvokeAsync(StateHasChanged);
 
-    private bool CanViewSales => Session.HasPermission("sale.view");
-    private bool CanViewInventory => Session.HasPermission("inventory.view");
-    private bool CanViewTransfers => Session.HasPermission("transfer.view");
+    private sealed record NavEntry(string Href, string Icon, string Label, bool Exact = false);
 
-    private bool CanViewCatalog => Session.HasPermission("product.view");
-    private bool CanApproveRestock => Session.HasPermission("transfer.approve") &&
-        Session.Current?.User.Roles.Contains("Owner", StringComparer.Ordinal) == true;
-    // Kind 1 is a store asking the warehouse for stock; kind 0 is the warehouse
-    // asking the owner to buy. Different documents, same page, same right.
-    private bool CanRequestRestock => Session.WorkLocationKind is 0 or 1 &&
-        Session.HasPermission("transfer.request") && Session.HasPermission("transfer.view");
-    private bool CanFulfillRestock => Session.WorkLocationKind == 0 &&
-        Session.HasPermission("transfer.pick") && Session.HasPermission("transfer.dispatch") &&
-        Session.Current?.User.Roles.Any(role => role is "MainInventoryManager" or "InventoryStaff") == true;
-    private bool CanViewPurchasing => Session.HasPermission("purchase.view") &&
-        Session.Current?.User.Roles.Contains("Owner", StringComparer.Ordinal) == true;
-    private bool CanReceivePurchasing => Session.HasPermission("purchase.view") && Session.HasPermission("purchase.receive");
-    private bool CanViewReports => Session.HasPermission("report.view");
-    private bool CanViewExceptions => Session.HasPermission("inventory.view.all");
-    private bool CanViewLocations => Session.HasPermission("location.manage");
-    private bool CanManageDevices => Session.HasPermission("device.manage");
-    private bool CanManageSync => Session.HasPermission("sync.manage");
-    private bool CanViewAdministration => Session.HasAnyPermission("user.manage", "role.manage");
-    // The permission alone, matching the page policy and the API. A role
-    // shortcut here would show a link that the audit endpoint then refuses.
-    private bool CanViewAudit => Session.HasPermission("audit.view");
+    private sealed record NavGroup(string Name, IReadOnlyList<NavEntry> Entries);
+
+    private List<NavGroup> Groups
+    {
+        get
+        {
+            List<NavGroup> groups = [];
+            void Group(string name, params (bool Allowed, NavEntry Entry)[] entries)
+            {
+                List<NavEntry> allowed = [.. entries.Where(entry => entry.Allowed).Select(entry => entry.Entry)];
+                if (allowed.Count > 0)
+                {
+                    groups.Add(new NavGroup(name, allowed));
+                }
+            }
+
+            Group("Workspace",
+                (true, new(string.Empty, "home", "Overview", Exact: true)),
+                (true, new("notifications", "bell", "Notifications")),
+                (Access.Audit, new("admin/audit", "clock", "Activity log")));
+            Group("Inventory",
+                (Access.Inventory, new("inventory/stock", "box", "Stock levels")),
+                (Access.Inventory, new("inventory/counts", "clipboard", "Stock counts")),
+                (Access.Transfers, new("transfers", "transfer", "Transfers")),
+                (Access.ApproveRestock, new("restock/approvals", "check-circle", "Restock approvals")),
+                (Access.FulfillRestock, new("restock/fulfillment", "box-out", "Restock fulfillment")),
+                // The address of the other two starts the same, so this one matches exactly.
+                (Access.RequestRestock && !Access.ApproveRestock, new("restock", "sale", "Restock requests", Exact: true)),
+                (Access.Receiving, new("receiving", "box-in", "Goods receiving")),
+                (Access.Exceptions, new("inventory/exceptions", "shield", "Failed attempts")));
+            Group("Products",
+                (Access.Catalogue, new("catalog", "barcode", "Products & barcodes", Exact: true)),
+                (Access.Catalogue, new("catalog/change-requests", "tag", "Product changes")),
+                (Access.Purchasing, new("purchasing", "receipt", "Purchase orders")));
+            Group("Stores",
+                (Access.Transfers, new("stores", "store", "Store movement")),
+                (Access.Sales, new("sales", "ledger", "Sales ledger")),
+                (Access.Sales, new("analytics/products", "chart", "Product analytics")),
+                (Access.Reports, new("reports", "report", "Daily reports")));
+            Group("Administration",
+                (Access.Locations, new("admin/locations", "location", "Locations")),
+                (Access.People, new("admin/users", "people", "People & roles")),
+                (Access.Devices, new("admin/devices", "device", "Devices")),
+                (Access.Sync, new("sync/failures", "sync", "Sync failures")));
+            return groups;
+        }
+    }
 
     private Task NotifyNavigation() => OnNavigate.InvokeAsync();
 
@@ -200,5 +135,9 @@
         Navigation.NavigateTo("/login");
     }
 
-    public void Dispose() => Notifications.Changed -= OnNotificationsChanged;
+    public void Dispose()
+    {
+        Notifications.Changed -= Repaint;
+        Work.Changed -= Repaint;
+    }
 }

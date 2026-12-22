@@ -13,7 +13,7 @@
 <section class="receiving-page">
     <header class="receiving-head">
         <div><h1>Goods receiving</h1></div>
-        <button type="button" class="receiving-secondary" @onclick="LoadAsync" disabled="@loading">@(loading ? "Refreshing…" : "Refresh")</button>
+        <IconButton Icon="refresh" Label="Refresh" Busy="loading" OnClick="LoadAsync" />
     </header>
 
     @if (!string.IsNullOrWhiteSpace(message))
@@ -27,7 +27,7 @@
     }
     else if (orders.Count == 0 && transfers.Count == 0)
     {
-        <div class="receiving-empty"><strong>No deliveries to show.</strong><span>Supplier orders and incoming transfers for your assigned locations appear here.</span></div>
+        <div class="receiving-empty"><AppIcon Name="truck" /><strong>Nothing on the way</strong></div>
     }
     else
     {
@@ -36,13 +36,13 @@
             <div class="receiving-section">
                 @if (orders.Count > 0)
                 {
-                    <header class="receiving-section-head"><strong>Incoming transfers</strong><span>Stock on its way from the warehouse or another store</span></header>
+                    <header class="receiving-section-head"><strong>Transfers</strong></header>
                 }
                 <div class="receiving-list">
                     @foreach (PosTransferSummary transfer in transfers)
                     {
                         <a class="receiving-row" href="@($"/transfers/{transfer.Id:D}")" @key="transfer.Id">
-                            <span class="receiving-row-mark" aria-hidden="true">⇄</span>
+                            <span class="receiving-row-mark" aria-hidden="true"><AppIcon Name="transfer" /></span>
                             <span class="receiving-row-main"><strong>@TransferLabel(transfer)</strong><small>From @LocationName(transfer.SourceLocationId) · @transfer.LineCount line@(transfer.LineCount == 1 ? "" : "s") · @transfer.CreatedAtUtc.InStoreTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</small></span>
                             <span class="receiving-state @(TransferStateClass(transfer.Status))">@TransferState(transfer.Status)</span>
                             <span class="receiving-row-arrow" aria-hidden="true">→</span>
@@ -56,14 +56,14 @@
             <div class="receiving-section">
                 @if (transfers.Count > 0)
                 {
-                    <header class="receiving-section-head"><strong>Supplier deliveries</strong><span>Purchase orders on their way from suppliers</span></header>
+                    <header class="receiving-section-head"><strong>Supplier deliveries</strong></header>
                 }
                 <div class="receiving-list">
                     @foreach (PosPurchaseOrderSummary order in orders)
                     {
                         bool ready = order.Status is "Ordered" or "PartiallyReceived";
                         <a class="receiving-row" href="@($"/receiving/{order.Id:D}")" @key="order.Id">
-                            <span class="receiving-row-mark" aria-hidden="true">↘</span>
+                            <span class="receiving-row-mark" aria-hidden="true"><AppIcon Name="truck" /></span>
                             <span class="receiving-row-main"><strong>@(order.Number ?? "Draft order")</strong><small>@LocationName(order.DestinationLocationId) · @order.CreatedAtUtc.InStoreTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</small></span>
                             <span class="receiving-state @(ready ? "ready" : "")">@(ready ? "Ready to receive" : SplitWords(order.Status))</span>
                             <span class="receiving-row-arrow" aria-hidden="true">→</span>

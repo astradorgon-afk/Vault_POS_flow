@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Pos.Shared.Scanning;
+using Pos.Web.Components.Shared;
 using Pos.Web.Services;
 
 namespace Pos.Web.Components.Pages;
@@ -493,44 +494,13 @@ public sealed partial class InventoryCountDetail : IDisposable
     private static string VarianceBand(decimal? value)
         => value is null ? "is-flat" : value > 0m ? "is-up" : value < 0m ? "is-down" : "is-flat";
 
-    private PosInventoryCountLineView? scanLine;
-    private string scanCode = string.Empty;
+    private CameraScanner? scanner;
 
     private void OpenScan(PosInventoryCountLineView line)
     {
-        scanLine = line;
-        scanCode = string.Empty;
         scanNote = null;
+        scanner?.Open($"{ProductDisplayName(line.ProductId)} · {ProductSku(line.ProductId) ?? $"Line {line.LineNo}"}");
     }
-
-    private void CloseScan()
-    {
-        scanLine = null;
-        scanCode = string.Empty;
-    }
-
-    /// <summary>
-    /// Counts the code typed in the scan dialog, for a camera that will not open.
-    /// </summary>
-    /// <remarks>
-    /// It runs the scan path rather than trusting the row the dialog was opened
-    /// from, so a carton scanned against the wrong line still lands on the
-    /// product it actually belongs to.
-    /// </remarks>
-    private async Task SubmitScanCodeAsync()
-    {
-        string code = BarcodeText.Clean(scanCode);
-        if (code.Length == 0)
-        {
-            return;
-        }
-
-        scanCode = string.Empty;
-        await CountScannedAsync(new BarcodeScan(code, ScanSource.Simulated, DateTimeOffset.UtcNow));
-    }
-
-    private Task OnScanCodeKeyAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
-        => e.Key == "Enter" ? SubmitScanCodeAsync() : Task.CompletedTask;
 
     private string RowClass(PosInventoryCountLineView line)
     {

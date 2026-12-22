@@ -11,11 +11,11 @@
 
 <section class="restock-page">
     <header class="restock-head">
-        <div><h1>Restock requests</h1><p>The owner approves each request before stock is picked.</p></div>
+        <div><h1>Restock requests</h1></div>
         <div class="restock-tabs" role="tablist" aria-label="Restock request views">
-            <button type="button" role="tab" id="restock-tab-new" aria-controls="restock-panel-new" aria-selected="@(activeTab == "new" ? "true" : "false")" class="@(activeTab == "new" ? "active" : null)" @onclick='() => activeTab = "new"'>New request</button>
+            <button type="button" role="tab" id="restock-tab-new" aria-controls="restock-panel-new" aria-selected="@(activeTab == "new" ? "true" : "false")" class="@(activeTab == "new" ? "active" : null)" @onclick='() => activeTab = "new"'><AppIcon Name="plus" /> New</button>
             <button type="button" role="tab" id="restock-tab-history" aria-controls="restock-panel-history" aria-selected="@(activeTab == "history" ? "true" : "false")" class="@(activeTab == "history" ? "active" : null)" @onclick='() => activeTab = "history"'>
-                History
+                <AppIcon Name="clock" /> History
                 @if (WaitingCount > 0)
                 {
                     <span class="restock-tab-badge">@WaitingCount<span class="visually-hidden"> waiting for the owner</span></span>
@@ -31,16 +31,12 @@
 
     @if (savedDraftId is { } draftId)
     {
-        <a class="restock-draft-link" href="@($"/transfers/{draftId:D}")">Open the saved draft to submit it →</a>
+        <a class="restock-draft-link" href="@($"/transfers/{draftId:D}")"><AppIcon Name="edit" /> Open the saved draft</a>
     }
 
     @if (activeTab == "new")
     {
         <section class="restock-card" role="tabpanel" id="restock-panel-new" aria-labelledby="restock-tab-new">
-            <header>
-                <div><span class="eyebrow">New request</span><h2>Request supplies</h2></div>
-                <p>Choose a store, add the products it needs, then send the request for the owner's approval.</p>
-            </header>
             @if (loading)
             {
                 <p class="restock-empty">Loading stores and products…</p>
@@ -55,7 +51,7 @@
                     <li class="restock-step @(selectedStoreId is not null ? "is-done" : null)">
                         <span class="restock-step-num" aria-hidden="true">@(selectedStoreId is not null ? "✓" : "1")</span>
                         <div class="restock-step-body">
-                            <div class="restock-step-head"><strong>Choose where it goes</strong><small>@(IsWarehouseRequest ? "The owner buys these from a supplier." : "The request is delivered to this store.")</small></div>
+                            <div class="restock-step-head"><strong>Deliver to</strong></div>
                             <label class="restock-field">
                                 <select aria-label="Deliver to" value="@selectedStoreId" @onchange="OnStoreChanged">
                                     <option value="">Select a location</option>
@@ -71,7 +67,7 @@
                             </label>
                             @if (IsWarehouseRequest)
                             {
-                                <p class="restock-step-note">The warehouse has nobody to transfer from, so this goes to the owner as a shopping list. Approving it raises a purchase order against a supplier.</p>
+                                <p class="restock-step-note">The owner buys these from a supplier.</p>
                             }
                         </div>
                     </li>
@@ -79,10 +75,10 @@
                     <li class="restock-step @(draft.Count > 0 ? "is-done" : null)">
                         <span class="restock-step-num" aria-hidden="true">@(draft.Count > 0 ? "✓" : "2")</span>
                         <div class="restock-step-body">
-                            <div class="restock-step-head"><strong>Add products</strong><small>Start from what is running low, or search by name or SKU.</small></div>
+                            <div class="restock-step-head"><strong>Products</strong></div>
                             @if (loadingLowStock)
                             {
-                                <p class="restock-step-note">Checking this store's stock…</p>
+                                <p class="restock-step-note">Checking stock…</p>
                             }
                             else if (lowStockError is not null)
                             {
@@ -90,13 +86,13 @@
                             }
                             else if (selectedStoreId is not { } lowStoreId)
                             {
-                                <p class="restock-step-note">Choose a store to see which products are running low.</p>
+                                <p class="restock-step-note">Choose a location first.</p>
                             }
                             else if (LowStock.Count > 0)
                             {
                                 <div class="restock-low">
                                     <header>
-                                        <div><strong>Low stock at @StoreName(lowStoreId)</strong><small>@LowStock.Count product@(LowStock.Count == 1 ? "" : "s") at or below the reorder point</small></div>
+                                        <div><strong>Running low <b class="count-pill">@LowStock.Count</b></strong></div>
                                         <label class="restock-low-all"><input type="checkbox" checked="@(selectedLow.Count == LowStock.Count && LowStock.Count > 0)" @onchange="ToggleAllLow" /> Select all</label>
                                     </header>
                                     <div class="restock-low-list">
@@ -111,26 +107,26 @@
                                             </div>
                                         }
                                     </div>
-                                    <footer><button type="button" class="restock-primary" disabled="@(selectedLow.Count == 0)" @onclick="AddSelectedLow">@(selectedLow.Count == 0 ? "Select at least one product" : $"Add {selectedLow.Count} to request")</button></footer>
+                                    <footer><button type="button" class="restock-primary" disabled="@(selectedLow.Count == 0)" @onclick="AddSelectedLow"><AppIcon Name="plus" /> Add@(selectedLow.Count == 0 ? null : $" {selectedLow.Count}")</button></footer>
                                 </div>
                             }
                             else
                             {
-                                <p class="restock-low-none">Nothing is below its reorder point at @StoreName(lowStoreId).</p>
+                                <p class="restock-low-none"><AppIcon Name="check-circle" /> Nothing is running low</p>
                             }
 
                             <div class="restock-product-search">
-                                <label class="restock-field"><input type="search" placeholder="Search another product by name or SKU" aria-label="Search products" @bind="search" @bind:event="oninput" /></label>
+                                <label class="restock-field"><input type="search" placeholder="Search name or SKU" aria-label="Search products" @bind="search" @bind:event="oninput" /></label>
                                 @if (!string.IsNullOrWhiteSpace(search))
                                 {
                                     <div class="restock-results">
                                         @foreach (PosProductSummary product in Matches)
                                         {
-                                            <button type="button" @onclick="() => AddProduct(product)" disabled="@draft.Any(line => line.Product.Id == product.Id)"><strong>@product.Name</strong><small>@product.Sku</small><span>+ Add</span></button>
+                                            <button type="button" @onclick="() => AddProduct(product)" disabled="@draft.Any(line => line.Product.Id == product.Id)"><strong>@product.Name</strong><small>@product.Sku</small><span><AppIcon Name="plus" /></span></button>
                                         }
                                         @if (Matches.Count == 0)
                                         {
-                                            <p>No products match “@search.Trim()”. Try part of the name or the SKU.</p>
+                                            <p>No match for “@search.Trim()”.</p>
                                         }
                                     </div>
                                 }
@@ -141,10 +137,10 @@
                     <li class="restock-step">
                         <span class="restock-step-num" aria-hidden="true">3</span>
                         <div class="restock-step-body">
-                            <div class="restock-step-head"><strong>Review and send</strong><small>Set the quantities you need, then send the request.</small></div>
+                            <div class="restock-step-head"><strong>Quantities</strong></div>
                             @if (draft.Count == 0)
                             {
-                                <p class="restock-step-note">Nothing added yet — use step 2 to add products.</p>
+                                <p class="restock-step-note">No products yet.</p>
                             }
                             else
                             {
@@ -158,7 +154,7 @@
                                                 <input type="number" min="0.001" step="0.001" aria-label="Quantity of @line.Product.Name" @bind="line.Quantity" />
                                                 <button type="button" aria-label="One more @line.Product.Name" @onclick="() => Adjust(line, 1m)">+</button>
                                             </div>
-                                            <button type="button" class="restock-line-remove" aria-label="Remove @line.Product.Name" @onclick="() => draft.Remove(line)">Remove</button>
+                                            <button type="button" class="restock-line-remove" title="Remove" aria-label="Remove @line.Product.Name" @onclick="() => draft.Remove(line)"><AppIcon Name="trash" /></button>
                                         </div>
                                     }
                                 </div>
@@ -178,7 +174,7 @@
                             <span class="restock-send-reason">@reason</span>
                         }
                     </span>
-                    <button type="button" class="restock-primary" disabled="@(!CanSend)" @onclick="SendAsync">@(sending ? "Sending…" : IsWarehouseRequest ? "Send to the owner to buy" : "Send for approval")</button>
+                    <button type="button" class="restock-primary" disabled="@(!CanSend)" @onclick="SendAsync"><AppIcon Name="send" /> @(sending ? "Sending…" : IsWarehouseRequest ? "Ask owner to buy" : "Send request")</button>
                 </footer>
             }
         </section>
@@ -187,13 +183,13 @@
     {
         <section class="restock-card" role="tabpanel" id="restock-panel-history" aria-labelledby="restock-tab-history">
             <header>
-                <div><span class="eyebrow">Track deliveries</span><h2>Request history</h2></div>
-                <button type="button" class="restock-refresh" @onclick="LoadRequestsAsync" disabled="@loadingRequests">@(loadingRequests ? "Refreshing…" : "Refresh")</button>
+                <div><h2>History</h2></div>
+                <IconButton Icon="refresh" Label="Refresh" Busy="loadingRequests" OnClick="LoadRequestsAsync" />
             </header>
             @if (supplyRequests.Count > 0)
             {
                 <div class="restock-supply-block">
-                    <h3>Sent to the owner to buy</h3>
+                    <h3>To be bought</h3>
                     <div class="restock-list">
                         @foreach (PosSupplyRequest supply in supplyRequests)
                         {
@@ -216,7 +212,7 @@
                                         <small>“@supply.DecisionReason”</small>
                                     }
                                 </div>
-                                <span class="restock-status @SupplyStatusClass(supply.Status)">@SplitWords(supply.Status)</span>
+                                <StatusBadge Status="@supply.Status" />
                             </div>
                         }
                     </div>
@@ -229,23 +225,24 @@
             }
             else if (requests.Count == 0 && supplyRequests.Count == 0)
             {
-                <p class="restock-empty">No restock requests yet. <button type="button" class="restock-link-button" @onclick='() => activeTab = "new"'>Send your first request →</button></p>
+                <p class="restock-empty">No requests yet.</p>
             }
             else if (requests.Count == 0)
             {
-                <p class="restock-empty">No transfer requests from this account yet.</p>
+                <p class="restock-empty">No warehouse requests yet.</p>
             }
             else
             {
                 <nav class="restock-filters restock-history-filters" aria-label="Filter request history">
                     <button type="button" class="@(historyFilter == "all" ? "active" : null)" @onclick='() => historyFilter = "all"'>All <span>@requests.Count</span></button>
                     <button type="button" class="@(historyFilter == "waiting" ? "active" : null)" title="Waiting for the owner" @onclick='() => historyFilter = "waiting"'>Waiting <span>@CountGroup("waiting")</span></button>
-                    <button type="button" class="@(historyFilter == "progress" ? "active" : null)" title="Approved or moving through the warehouse" @onclick='() => historyFilter = "progress"'>In progress <span>@CountGroup("progress")</span></button>
+                    <button type="button" class="@(historyFilter == "progress" ? "active" : null)" title="Approved; the warehouse is preparing it" @onclick='() => historyFilter = "progress"'>Preparing <span>@CountGroup("progress")</span></button>
+                    <button type="button" class="@(historyFilter == "transit" ? "active" : null)" title="Sent; open it to receive" @onclick='() => historyFilter = "transit"'>To receive <span>@CountGroup("transit")</span></button>
                     <button type="button" class="@(historyFilter == "done" ? "active" : null)" @onclick='() => historyFilter = "done"'>Done <span>@CountGroup("done")</span></button>
                 </nav>
                 @if (VisibleRequests.Count == 0)
                 {
-                    <p class="restock-empty">No requests in this group right now.</p>
+                    <p class="restock-empty">Nothing here.</p>
                 }
                 else
                 {
@@ -256,9 +253,12 @@
                                 <div>
                                     <strong>@RequestLabel(request)</strong>
                                     <small>@StoreName(request.DestinationLocationId) · @request.LineCount line@(request.LineCount == 1 ? "" : "s") · @request.CreatedAtUtc.InStoreTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</small>
-                                    <small class="restock-row-hint">@(request.Id == justSentId ? "Sent just now. " : null)@StatusHint(request)</small>
+                                    @if (request.Id == justSentId)
+                                    {
+                                        <small class="restock-row-hint">Sent just now</small>
+                                    }
                                 </div>
-                                <span class="restock-status @StatusClass(request.Status)">@StatusLabel(request.Status)</span>
+                                <StatusBadge Status="@request.Status" />
                                 <span aria-hidden="true">→</span>
                             </a>
                         }
@@ -300,6 +300,10 @@
     private bool loadingRequests;
     private bool loadingLowStock;
     private bool sending;
+
+    // The overview links straight to the requests that are waiting to be received.
+    [SupplyParameterFromQuery(Name = "show")]
+    private string? OpenOnGroup { get; set; }
 
     [SupplyParameterFromQuery(Name = "store")]
     private Guid? PrefillStoreId { get; set; }
@@ -373,6 +377,7 @@
     private static string FilterGroup(string status) => status switch
     {
         "Submitted" or "InReview" or "PendingCentralReview" => "waiting",
+        "Dispatched" or "PartiallyReceived" => "transit",
         "Received" or "Closed" or "Cancelled" => "done",
         _ => "progress",
     };
@@ -387,6 +392,11 @@
         // follows along without anyone pressing Refresh.
         liveRefresh = new RefreshThrottle(TimeSpan.FromSeconds(2), () => InvokeAsync(ReloadRequestsQuietlyAsync));
         Notifications.TransfersChanged += OnTransfersChanged;
+        if (OpenOnGroup is "waiting" or "progress" or "transit" or "done")
+        {
+            activeTab = "history";
+            historyFilter = OpenOnGroup;
+        }
 
         try
         {
@@ -598,17 +608,6 @@
         message = "Supply request sent to the owner, who will order these from a supplier.";
     }
 
-    /// <summary>Colours a supply request by where it has got to.</summary>
-    /// <param name="status">The request status.</param>
-    /// <returns>The status chip class.</returns>
-    private static string SupplyStatusClass(string status) => status switch
-    {
-        "Submitted" => "pending",
-        "PartiallyOrdered" => "transit",
-        "Ordered" => "approved",
-        _ => string.Empty,
-    };
-
     private async Task LoadRequestsAsync()
     {
         loadingRequests = true;
@@ -681,49 +680,4 @@
     private static string RequestLabel(PosTransferSummary request) => string.IsNullOrWhiteSpace(request.Number)
         ? $"Restock request {TransferLabels.ShortId(request.Id)}"
         : request.Number;
-
-    /// <summary>The stage of a request told the way the store experiences it:
-    /// the owner decides (pending), then the warehouse picks and delivers.</summary>
-    private static string StatusLabel(string status) => status switch
-    {
-        "Submitted" or "InReview" => "Pending approval",
-        "Approved" => "Approved",
-        "Picking" => "Being picked",
-        "Ready" => "Ready to deliver",
-        "Dispatched" => "On the way",
-        "PartiallyReceived" => "Partly received",
-        "Received" => "Received",
-        "Closed" => "Delivered",
-        "Cancelled" => "Cancelled",
-        "PendingCentralReview" => "Pending review",
-        _ => SplitWords(status),
-    };
-
-    /// <summary>Badge colour that matches the stage: amber while waiting, green
-    /// once approved or delivered, blue while the warehouse holds or moves it.</summary>
-    private static string StatusClass(string status) => status switch
-    {
-        "Submitted" or "InReview" or "PartiallyReceived" or "PendingCentralReview" => "pending",
-        "Approved" or "Picking" or "Received" or "Closed" => "approved",
-        "Ready" or "Dispatched" => "transit",
-        "Cancelled" => "cancelled",
-        _ => string.Empty,
-    };
-
-    /// <summary>What happens next, said from the store's side of the request.</summary>
-    private static string StatusHint(PosTransferSummary request) => request.Status switch
-    {
-        "Submitted" => "Waiting for the owner to approve.",
-        "InReview" => "The owner is reviewing this request.",
-        "Approved" => "Approved — the warehouse will start picking.",
-        "Picking" => "The warehouse is picking your items.",
-        "Ready" => "Packed and ready to deliver.",
-        "Dispatched" => "On the way to your store.",
-        "PartiallyReceived" => "Partly received — open the request to confirm the rest.",
-        "Received" or "Closed" => "Delivered to your store.",
-        "Cancelled" => "Cancelled — open the request for details.",
-        _ => "Open the request to see its details.",
-    };
-
-    private static string SplitWords(string value) => System.Text.RegularExpressions.Regex.Replace(value, "([a-z])([A-Z])", "$1 $2");
 }

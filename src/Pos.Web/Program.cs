@@ -38,6 +38,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<UserSession>();
 builder.Services.AddScoped<NotificationStore>();
+builder.Services.AddScoped<WorkspaceAccess>();
+builder.Services.AddScoped<PendingWork>();
 builder.Services.AddScoped<OfflineReadinessNotice>();
 builder.Services.AddScoped<PageTrail>();
 builder.Services.AddSingleton<PwaSessions>();

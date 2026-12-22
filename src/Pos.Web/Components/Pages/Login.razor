@@ -39,7 +39,7 @@
                 <button type="button" class="options-summary" aria-expanded="@optionsOpen" aria-controls="login-option-fields" @onclick="ToggleOptionsAsync" disabled="@busy">
                     <span class="option-label">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="17" r="2"/></svg>
-                        Additional sign-in options
+                        Sign-in options
                     </span>
                     <span class="chevron" aria-hidden="true">@(optionsOpen ? "⌃" : "⌄")</span>
                 </button>
@@ -47,14 +47,14 @@
                 {
                     <div id="login-option-fields" class="option-fields">
                         <div class="field">
-                            <label for="two-factor">Two-factor authentication code</label>
+                            <label for="two-factor">Two-factor code</label>
                             <input id="two-factor" name="two-factor" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code (if required)" maxlength="6" @bind="twoFactorCode" @bind:event="oninput" disabled="@busy" />
                         </div>
                         <div class="field">
                             <label for="work-location">Work location</label>
                             <select id="work-location" name="work-location" value="@(selectedLocationId?.ToString() ?? string.Empty)" @onchange="OnLocationChanged" disabled="@(busy || loadingLocations)">
                                 <option value="">@(loadingLocations ? "Loading locations…" : "Select work location")</option>
-                                @foreach (PosSignInLocation location in locationChoices)
+                                @foreach (PosSignInLocation location in locationChoices.Where(choice => assignedOnly is null || assignedOnly.Contains(choice.Id)))
                                 {
                                     <option value="@location.Id">@location.Code · @location.Name (@(location.Kind == 0 ? "Warehouse" : "Store"))</option>
                                 }
@@ -64,6 +64,13 @@
                                 <p class="option-note">@locationMessage <button type="button" class="linkish" @onclick="LoadLocationChoicesAsync">Try again</button></p>
                             }
                         </div>
+                        @if (!deviceEnrolled)
+                        {
+                            <label class="offline-choice">
+                                <input type="checkbox" checked="@(!skipOfflineSetup)" @onchange="OnOfflineChoiceAsync" disabled="@busy" />
+                                Offer offline setup on this device
+                            </label>
+                        }
                     </div>
                 }
             </div>
@@ -91,7 +98,7 @@
                     <h2 id="offline-setup-title">@(deviceEnrolled ? "Offline setup needs attention" : "Set up offline access")</h2>
                     <p id="offline-setup-description">You can use your online workspace now. Offline use is unavailable until this device is registered and prepared.</p>
                     @if (!string.IsNullOrWhiteSpace(error)) { <div class="form-error" role="alert">@error</div> }
-                    <button type="button" class="offline-setup-continue" @onclick="ContinueOnlineAsync" disabled="@busy">@(deviceEnrolled ? "Continue online" : "Continue online without enrolling")</button>
+                    <button type="button" class="offline-setup-continue" @onclick="SkipOfflineSetupAsync" disabled="@busy">@(deviceEnrolled ? "Continue online" : "Continue online without enrolling")</button>
                     @if (!deviceEnrolled && SelfEnrol.CanEnrolThisDevice)
                     {
                         <EnrolThisDevice Locations="locationChoices" LocationId="@(selectedLocationId ?? Session.WorkLocationId)" Busy="busy" OnCode="EnrolWithCodeAsync" />
@@ -128,6 +135,10 @@
     private bool offlineReady;
     private bool showOfflineSetupModal;
     private bool passwordChangeRequired;
+    private bool skipOfflineSetup;
+
+    /// <summary>The places the account just tried may work at; null until it is known.</summary>
+    private HashSet<Guid>? assignedOnly;
     private string? oldSecretKind;
     private string oldSecret = string.Empty;
     private string enrolmentCode = string.Empty;
@@ -153,7 +164,41 @@
         interactive = true;
         StateHasChanged();
         await InitializeOfflineStoreAsync();
+        try { skipOfflineSetup = await JS.InvokeAsync<string?>("localStorage.getItem", SkipOfflineKey) == "1"; }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
         StateHasChanged();
+    }
+
+    private const string SkipOfflineKey = "vaultflow.offline-setup.skip";
+
+    /// <summary>
+    /// Asked once, not at every sign-in. Someone who declined can turn the
+    /// offer back on under the sign-in options.
+    /// </summary>
+    private async Task SkipOfflineSetupAsync()
+    {
+        if (!deviceEnrolled)
+        {
+            await RememberOfflineChoiceAsync(skip: true);
+        }
+
+        await ContinueOnlineAsync();
+    }
+
+    private Task OnOfflineChoiceAsync(ChangeEventArgs e) => RememberOfflineChoiceAsync(skip: e.Value is not true);
+
+    private async Task RememberOfflineChoiceAsync(bool skip)
+    {
+        skipOfflineSetup = skip;
+        try
+        {
+            if (skip) await JS.InvokeVoidAsync("localStorage.setItem", SkipOfflineKey, "1");
+            else await JS.InvokeVoidAsync("localStorage.removeItem", SkipOfflineKey);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            // Storage is blocked; the offer simply appears again next time.
+        }
     }
 
     private async Task<bool> InitializeOfflineStoreAsync()
@@ -241,6 +286,7 @@
         }
 
         error = null;
+        assignedOnly = null;
         if (!locationsLoaded)
         {
             await LoadLocationChoicesAsync();
@@ -260,10 +306,31 @@
 
             if (selectedLocationId is null && !Session.CanWorkAcrossLocations)
             {
-                Session.Clear();
-                optionsOpen = true;
-                error = "Choose a work location before signing in.";
-                return;
+                // Most people work at one place, so there is nothing to ask.
+                // Anyone with several picks from their own places only.
+                SignedInUser user = Session.Current!.User;
+                List<PosSignInLocation> assigned = [.. locationChoices.Where(location =>
+                    user.HasAllLocations || user.Locations.Contains(location.Id))];
+                if (assigned.Count == 1)
+                {
+                    selectedLocationId = assigned[0].Id;
+                }
+                else
+                {
+                    Session.Clear();
+                    optionsOpen = true;
+                    if (assigned.Count == 0)
+                    {
+                        error = locationsLoaded
+                            ? "No work location is assigned to this account. Ask an administrator."
+                            : "Work locations could not be loaded. Try again.";
+                        return;
+                    }
+
+                    assignedOnly = [.. assigned.Select(location => location.Id)];
+                    error = "Choose where you are working, then open the workspace.";
+                    return;
+                }
             }
 
             PosSignInLocation? chosen = locationChoices.FirstOrDefault(location => location.Id == selectedLocationId);
@@ -323,6 +390,12 @@
                     enrolmentCode = (await SelfEnrol.IssueCodeAsync(home, CancellationToken.None)).Value ?? string.Empty;
                 if (string.IsNullOrWhiteSpace(enrolmentCode))
                 {
+                    if (skipOfflineSetup)
+                    {
+                        await ContinueOnlineAsync();
+                        return;
+                    }
+
                     showOfflineSetupModal = true;
                     return;
                 }

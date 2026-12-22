@@ -6,6 +6,8 @@
 @inject VaultFlowApiClient Api
 @inject UserSession Session
 @inject NotificationStore Notifications
+@inject WorkspaceAccess Access
+@inject PendingWork Work
 
 <PageTitle>@WorkspaceName · VaultFlow</PageTitle>
 
@@ -13,12 +15,51 @@
     <div class="ov-hero-copy">
         <h1 id="overview-title">@DayGreeting@GreetingName</h1>
     </div>
+    @if (StartActions.Count > 0)
+    {
+        <nav class="start-actions" aria-label="Start something new">
+            @foreach (StartAction action in StartActions)
+            {
+                <a href="@action.Href" @key="action.Href"><AppIcon Name="@action.Icon" /><span>@action.Label</span></a>
+            }
+        </nav>
+    }
+</section>
+
+@* First on the page, because it is the only part that asks for anything. *@
+<section class="todo" aria-label="Waiting for you" aria-live="polite">
+    @if (!Work.IsLoaded)
+    {
+        <div class="todo-tile is-loading" aria-hidden="true"></div>
+        <div class="todo-tile is-loading" aria-hidden="true"></div>
+    }
+    else if (Work.Items.Count > 0)
+    {
+        @foreach (WorkItem item in Work.Items)
+        {
+            <a class="todo-tile" href="@item.Href" @key="item.Href">
+                <span class="todo-icon"><AppIcon Name="@item.Icon" /></span>
+                <strong>@item.Count</strong>
+                <span class="todo-label">@item.Label</span>
+                <span class="todo-go" aria-hidden="true"><AppIcon Name="arrow" /></span>
+            </a>
+        }
+    }
+    else if (Work.IsComplete)
+    {
+        <p class="todo-clear"><AppIcon Name="check-circle" /> All caught up</p>
+    }
+    else
+    {
+        <p class="todo-clear is-unknown"><AppIcon Name="alert" /> Couldn't check what's waiting
+            <IconButton Icon="refresh" Label="Check again" OnClick="() => Work.RefreshAsync(force: true)" /></p>
+    }
 </section>
 
 @if (loadingDashboard || loadingStores)
 {
     <section class="dashboard-loading" aria-live="polite">
-        <span></span><div><strong>Reading your operational scope</strong><small>Sales, stock and system signals are being reconciled.</small></div>
+        <span></span><div><strong>Loading…</strong></div>
     </section>
 }
 else
@@ -82,7 +123,6 @@ else
                         <span class="ov-card-icon"><AppIcon Name="report" /></span>
                         <div>
                             <h2 id="chart-overview-title">@(OwnerInventoryChart ? "Inventory movement" : "Sales overview")</h2>
-                            <p>@(OwnerInventoryChart ? "Product units received and sent across your stores in the last 7 days." : "Your sales performance for the last 7 days.")</p>
                         </div>
                         <span class="ov-range"><AppIcon Name="calendar" /> @DateRangeLabel</span>
                     </header>
@@ -138,17 +178,16 @@ else
                 <section class="ov-card ov-stock" aria-labelledby="inventory-title">
                     <span class="ov-stock-icon"><AppIcon Name="box" /></span>
                     <div class="ov-stock-copy">
-                        <h2 id="inventory-title">Inventory status</h2>
-                        <p>Current stock levels across @ScopeLabel.ToLowerInvariant().</p>
+                        <h2 id="inventory-title">Stock</h2>
                     </div>
                     <div class="ov-stock-stats">
                         <div><span class="ov-dot is-ok"><AppIcon Name="box" /></span><small>Available</small><strong>@Quantity(inventoryOverview.AvailableQuantity)</strong><em>units</em></div>
-                        <div><span class="ov-dot is-warn"><AppIcon Name="alert" /></span><small>Low stock</small><strong>@inventoryOverview.LowStockItems</strong><em>items</em></div>
-                        <div><span class="ov-dot is-bad"><AppIcon Name="alert" /></span><small>Out of stock</small><strong>@inventoryOverview.OutOfStockItems</strong><em>items</em></div>
+                        <div><span class="ov-dot is-warn"><AppIcon Name="trend-down" /></span><small>Low stock</small><strong>@inventoryOverview.LowStockItems</strong><em>items</em></div>
+                        <div><span class="ov-dot is-bad"><AppIcon Name="void" /></span><small>Out of stock</small><strong>@inventoryOverview.OutOfStockItems</strong><em>items</em></div>
                     </div>
                     @if (InventoryHref is not null)
                     {
-                        <a class="ov-button" href="@InventoryHref">View inventory <AppIcon Name="arrow" /></a>
+                        <a class="ov-button is-icon" href="@InventoryHref" title="View stock levels" aria-label="View stock levels"><AppIcon Name="arrow" /></a>
                     }
                 </section>
             }
@@ -244,22 +283,6 @@ else
     }
 }
 
-<section class="workbench" aria-labelledby="workbench-title">
-    <div class="section-heading">
-        <h2 id="workbench-title">Quick actions</h2>
-    </div>
-
-    <div class="task-grid">
-        @foreach (DashboardAction action in Actions)
-        {
-            <a class="task-card" href="@action.Href" title="@action.Description">
-                <span class="task-icon"><AppIcon Name="@action.Icon" /></span>
-                <span>@action.Title</span>
-            </a>
-        }
-    </div>
-</section>
-
 @code {
     private const int PeriodDays = 7;
 
@@ -281,32 +304,19 @@ else
     private int previousTransactions;
     private PosInventoryOverview? inventoryOverview;
 
-    private bool CanViewSales => Session.HasPermission("sale.view");
+    private bool CanViewSales => Access.Sales;
     private bool CanCreateSale => Session.HasPermission("sale.create");
-    private bool CanViewReports => Session.HasPermission("report.view");
-    private bool CanViewInventory => Session.HasPermission("inventory.view");
-    private bool CanViewTransfers => Session.HasPermission("transfer.view");
-    private bool CanApproveRestock => Session.HasPermission("transfer.approve") &&
-        Session.Current?.User.Roles.Contains("Owner", StringComparer.Ordinal) == true;
-    private bool CanRequestRestock => Session.WorkLocationKind == 1 &&
-        Session.HasPermission("transfer.request") && Session.HasPermission("transfer.view");
-    private bool CanFulfillRestock => Session.WorkLocationKind == 0 &&
-        Session.HasPermission("transfer.pick") && Session.HasPermission("transfer.dispatch") &&
-        Session.Current?.User.Roles.Any(role => role is "MainInventoryManager" or "InventoryStaff") == true;
-    private bool CanViewPurchasing => Session.HasPermission("purchase.view") &&
-        Session.Current?.User.Roles.Contains("Owner", StringComparer.Ordinal) == true;
-    private bool CanReceivePurchasing => Session.HasPermission("purchase.view") && Session.HasPermission("purchase.receive");
-    private bool CanViewInventoryExceptions => Session.HasPermission("inventory.view.all");
-    private bool CanManageUsers => Session.HasAnyPermission("user.manage", "role.manage");
-    private bool CanManageDevices => Session.HasPermission("device.manage");
-    private bool CanManageSync => Session.HasPermission("sync.manage");
+    private bool CanViewReports => Access.Reports;
+    private bool CanViewInventory => Access.Inventory;
+    private bool CanViewInventoryExceptions => Access.Exceptions;
+    private bool CanManageUsers => Access.People;
+    private bool CanManageSync => Access.Sync;
 
     private bool HasSales => CanViewSales && storeKpis.Count > 0;
     private bool HasKpis => OwnerInventoryChart
         ? storeReport is { Stores.Count: > 0 }
         : HasSales;
-    private bool OwnerInventoryChart => CanViewInventory &&
-        Session.Current?.User.Roles.Contains("Owner", StringComparer.Ordinal) == true;
+    private bool OwnerInventoryChart => CanViewInventory && Access.IsOwner;
     private bool HasChart => OwnerInventoryChart
         ? storeReport is { Stores.Count: > 0 }
         : HasSales;
@@ -320,10 +330,6 @@ else
 
     private string GreetingName => $", {FirstName}";
     private string FirstName => Session.Current?.User.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "there";
-    private string ScopeLabel => Session.WorkLocationName is { Length: > 0 } chosen ? chosen
-        : Session.Current?.User.HasAllLocations == true && Session.HasPermission("location.manage")
-        ? "All locations"
-        : Session.Current?.User.Locations.Count switch { 1 => "1 location", int count => $"{count} locations", _ => "No locations" };
 
     private string WorkspaceName => (CanManageUsers, CanViewInventory, CanCreateSale, CanViewReports) switch
     {
@@ -339,27 +345,16 @@ else
     private PosStoreMovementReport? previousStoreReport;
     private bool loadingStores;
 
-    private List<DashboardAction> Actions
+    // The documents people start here; everything else is one tap away in the menu.
+    private List<StartAction> StartActions
     {
         get
         {
-            List<DashboardAction> actions = [];
-            if (CanViewInventory) actions.Add(new("box", "Stock levels", "See each store's stock, from what is running out to what is piling up.", "/inventory/stock"));
-            if (CanViewInventory) actions.Add(new("ledger", "Stock counts", "Count physical stock, submit it, and review variances.", "/inventory/counts"));
-            if (CanViewTransfers) actions.Add(new("location", "Transfers", "Request and track stock moving between locations.", "/transfers"));
-            if (CanApproveRestock) actions.Add(new("ledger", "Restock approvals", "Decide store supply requests before warehouse picking.", "/restock/approvals"));
-            if (CanFulfillRestock) actions.Add(new("box", "Restock fulfillment", "Pick and dispatch approved store requests.", "/restock/fulfillment"));
-            if (CanRequestRestock && !CanApproveRestock && !CanFulfillRestock) actions.Add(new("ledger", "Restock requests", "Ask the main warehouse to supply your store.", "/restock"));
-            if (CanReceivePurchasing) actions.Add(new("receipt", "Goods receiving", "Check supplier deliveries into your assigned locations.", "/receiving"));
-            if (CanViewPurchasing) actions.Add(new("receipt", "Purchase orders", "Order stock and record goods received from suppliers.", "/purchasing"));
-            if (CanViewSales) actions.Add(new("coins", "Store performance", "See what each store sold and took in, and its best sellers.", "/stores"));
-            if (CanViewSales) actions.Add(new("trend-up", "Best & worst sellers", "Which products sell best, and which are not selling, in each store.", "/analytics/products"));
-            if (CanViewSales) actions.Add(new("ledger", "Review sales", "Browse each store's transactions, returns and receipts.", "/sales"));
-            if (CanViewReports) actions.Add(new("report", "Open daily reports", "Reconcile trade, payment methods and drawer shifts.", "/reports"));
-            if (CanManageUsers) actions.Add(new("people", "Manage people & roles", "Control accounts, access and location assignments.", "/admin/users"));
-            if (CanManageDevices) actions.Add(new("device", "Manage devices", "Enrol, suspend and inspect the terminal fleet.", "/admin/devices"));
-            if (CanManageSync) actions.Add(new("sync", "Resolve sync failures", "Retry or dismiss device synchronization conflicts.", "/sync/failures"));
-            if (actions.Count == 0) actions.Add(new("bell", "Review notifications", "See activity and exceptions addressed to you.", "/notifications"));
+            List<StartAction> actions = [];
+            if (Access.RequestRestock && !Access.ApproveRestock) actions.Add(new("sale", "Request stock", "restock"));
+            if (Access.CreateOrders) actions.Add(new("receipt", "New order", "purchasing/new"));
+            if (Access.RequestTransfers) actions.Add(new("transfer", "New transfer", "transfers?new=true"));
+            if (Access.Count) actions.Add(new("clipboard", "New count", "inventory/counts?new=true"));
             return actions;
         }
     }
@@ -441,6 +436,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         Notifications.Changed += OnNotificationsChanged;
+        Work.Changed += OnNotificationsChanged;
         if (CanViewInventory)
         {
             liveRefresh = new RefreshThrottle(TimeSpan.FromSeconds(2), () => InvokeAsync(ReloadInventoryOverviewAsync));
@@ -629,6 +625,7 @@ else
     public void Dispose()
     {
         Notifications.Changed -= OnNotificationsChanged;
+        Work.Changed -= OnNotificationsChanged;
         Notifications.InventoryChanged -= OnInventoryChanged;
         liveRefresh?.Dispose();
     }
@@ -642,15 +639,19 @@ else
             storeReport!.Stores.Sum(store => store.DailyMovement.FirstOrDefault(point => point.Bucket == index)?.OutgoingUnits ?? 0m)))]
         : [.. days.Select(day => new ChartPoint(day.Date, day.Net, day.Count))];
 
-    private decimal AxisStep => NiceStep(ChartDays.Count == 0 ? 0m : ChartDays.Max(day => day.Bar) / 3m, OwnerInventoryChart ? 1m : 1000m);
+    private decimal AxisStep => NiceStep(ChartDays.Count == 0 ? 0m : ChartDays.Max(day => OwnerInventoryChart ? Math.Max(day.Bar, day.Line) : day.Bar) / 3m, OwnerInventoryChart ? 1m : 1000m);
     private decimal AxisMax => AxisStep * 3m;
     private IEnumerable<decimal> AxisTicks => [AxisStep * 3m, AxisStep * 2m, AxisStep, 0m];
     private decimal MaxLine => ChartDays.Count == 0 ? 0m : ChartDays.Max(day => day.Line);
 
     private decimal BarHeight(ChartPoint day) => AxisMax == 0 ? 0m : day.Bar / AxisMax * 100m;
 
-    // The line uses its own scale and tops out below the chart edge.
-    private decimal LineHeight(ChartPoint day) => MaxLine == 0 ? 0m : day.Line / MaxLine * 88m;
+    // Units received and sent share the axis, or two units out would tower over
+    // thousands in. Transactions are a different measure from money, so there the
+    // line keeps its own scale and tops out below the chart edge.
+    private decimal LineHeight(ChartPoint day) => OwnerInventoryChart
+        ? AxisMax == 0 ? 0m : day.Line / AxisMax * 100m
+        : MaxLine == 0 ? 0m : day.Line / MaxLine * 88m;
 
     private string ChartLinePath => SmoothPath([.. ChartDays.Select((day, index) =>
         ((index + .5m) * 100m, 100m - LineHeight(day)))]);
@@ -768,7 +769,7 @@ else
     private static string AxisMoney(decimal amount) => amount.ToString("₱#,##0", CultureInfo.InvariantCulture);
     private static string Quantity(decimal amount) => amount.ToString("#,##0.##", CultureInfo.InvariantCulture);
 
-    private sealed record DashboardAction(string Icon, string Title, string Description, string Href);
+    private sealed record StartAction(string Icon, string Label, string Href);
     private sealed record KpiTile(string Icon, string Label, string Hint, string Value, decimal? Change, IReadOnlyList<decimal> Series);
     private sealed record ActivityItem(string Icon, string Title, string Detail, DateTimeOffset At, string Status, string Tone, string Href);
     private sealed record RecentSale(PosSaleSummary Sale, string StoreName);

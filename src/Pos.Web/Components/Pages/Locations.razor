@@ -6,10 +6,6 @@
 
 <PageTitle>Locations · VaultFlow</PageTitle>
 
-<nav class="lx-crumbs" aria-label="Breadcrumb">
-    <span>Administration</span><i aria-hidden="true"></i><span>Operating rules</span><i aria-hidden="true"></i><span>Locations</span>
-</nav>
-
 <header class="lx-top">
     <div>
         <h1>Locations</h1>
@@ -142,14 +138,12 @@ else
                             <span class="lx-section-icon" aria-hidden="true"><AppIcon Name="location" /></span>
                             <div>
                                 <h3>Location details</h3>
-                                <p>The code, name, kind and timezone that reports, receipts and transfers refer to.</p>
                             </div>
                         </div>
                         <div class="lx-fields">
                             <label class="lx-field">
                                 <span>Location code</span>
                                 <input class="lx-control" maxlength="16" placeholder="STORE3" disabled="@DetailsReadOnly" @bind="editCode" @bind:event="oninput" />
-                                <small>Unique identifier used in inventory records.</small>
                             </label>
                             <label class="lx-field">
                                 <span>Location name</span>
@@ -165,7 +159,6 @@ else
                             <label class="lx-field">
                                 <span>IANA timezone</span>
                                 <input class="lx-control" placeholder="Asia/Manila" disabled="@DetailsReadOnly" @bind="editTimeZone" @bind:event="oninput" />
-                                <small>The clock every stock movement here is stamped with.</small>
                             </label>
                         </div>
                     </section>
@@ -175,7 +168,6 @@ else
                             <span class="lx-section-icon" aria-hidden="true"><AppIcon Name="settings" /></span>
                             <div>
                                 <h3>Inventory rules</h3>
-                                <p>How stock is controlled here: negative balances, expiry warnings and direct deliveries.</p>
                             </div>
                         </div>
                         <div class="lx-fields">
@@ -186,7 +178,7 @@ else
                                     <option value="1">Allow with permission</option>
                                     <option value="2">Offline only, central review</option>
                                 </select>
-                                <small>Prohibit refuses any posting that would take this location below zero.</small>
+                                <small>Prohibit refuses anything that would go below zero.</small>
                             </label>
                             <label class="lx-field">
                                 <span>Expiry warning</span>
@@ -200,7 +192,7 @@ else
                         <div class="lx-switch-row">
                             <div>
                                 <strong>Allow direct supplier delivery</strong>
-                                <p>Stock may arrive here from a supplier without first passing through MAIN.</p>
+                                <p>Suppliers may deliver here directly.</p>
                             </div>
                             <button type="button" role="switch" aria-label="Allow direct supplier delivery"
                                     class="lx-switch @(editDirectDelivery ? "on" : null)"
@@ -226,7 +218,7 @@ else
                         <section class="lx-zone is-danger">
                             <div>
                                 <h3>Close this location</h3>
-                                <p>Stop new operations here while keeping inventory history, receipts and transfers available for audit. Locations are retired rather than deleted.</p>
+                                <p>Stops new work here. History stays.</p>
                             </div>
                             <button class="lx-danger" type="button" @onclick="OpenCloseConfirm">Close location</button>
                         </section>
@@ -256,7 +248,7 @@ else
             <span class="lx-modal-mark" aria-hidden="true"><AppIcon Name="plus" /></span>
             <div>
                 <h2 id="lx-create-title">Add a location</h2>
-                <p>Set up a new warehouse or retail store. New locations start on VaultFlow's conservative defaults.</p>
+                <p>Starts with safe default stock rules.</p>
             </div>
             <button type="button" class="lx-modal-close" aria-label="Close" @onclick="CloseCreate">&times;</button>
         </header>
