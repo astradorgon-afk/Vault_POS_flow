@@ -1,6 +1,7 @@
+using System.Linq.Expressions;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 using Pos.Api.Authorization;
 using Pos.Application.Identity;
 using Pos.Domain.Auditing;
@@ -125,14 +126,14 @@ public static class AuditEndpoints
             // The UI shows actions as "Transfer Approved" but stores "transfer.approved"; also match the dotted form.
             string dotted = string.Join('.', term.Split(' ', StringSplitOptions.RemoveEmptyEntries));
             string dottedPattern = $"%{dotted.Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal)}%";
-            query = query.Where(entry =>
+            query = query.Where(ForProvider<AuditLogEntry>(context, entry =>
                 EF.Functions.ILike(entry.Action, pattern, "\\") ||
                 (dotted != term && EF.Functions.ILike(entry.Action, dottedPattern, "\\")) ||
                 EF.Functions.ILike(entry.EntityType, pattern, "\\") ||
                 (entry.Reason != null && EF.Functions.ILike(entry.Reason, pattern, "\\")) ||
                 (entry.UserRoleSnapshot != null && EF.Functions.ILike(entry.UserRoleSnapshot, pattern, "\\")) ||
                 (entry.PreviousValueJson != null && EF.Functions.ILike(entry.PreviousValueJson, pattern, "\\")) ||
-                (entry.NewValueJson != null && EF.Functions.ILike(entry.NewValueJson, pattern, "\\")));
+                (entry.NewValueJson != null && EF.Functions.ILike(entry.NewValueJson, pattern, "\\"))));
 
             TransferCustodyEventKind[] matchingKinds = Enum.GetValues<TransferCustodyEventKind>()
                 .Where(kind =>
@@ -140,10 +141,10 @@ public static class AuditEndpoints
                     (dotted != term && TransferAction(kind).Contains(dotted, StringComparison.OrdinalIgnoreCase)))
                 .ToArray();
             IQueryable<TransferOrderId> productMatches = context.TransferLines.AsNoTracking()
-                .Where(line => context.Products.AsNoTracking().Any(product =>
-                    product.Id == line.ProductId && EF.Functions.ILike(product.Name, pattern, "\\")))
+                .Where(ForProvider<TransferLine>(context, line => context.Products.AsNoTracking().Any(product =>
+                    product.Id == line.ProductId && EF.Functions.ILike(product.Name, pattern, "\\"))))
                 .Select(line => line.TransferOrderId);
-            transferEvents = transferEvents.Where(entry =>
+            transferEvents = transferEvents.Where(ForProvider<TransferCustodyEvent>(context, entry =>
                 (entry.Note != null && EF.Functions.ILike(entry.Note, pattern, "\\")) ||
                 matchingKinds.Contains(entry.Kind) ||
                 productMatches.Contains(entry.TransferOrderId) ||
@@ -151,7 +152,7 @@ public static class AuditEndpoints
                     transfer.Id == entry.TransferOrderId &&
                     (EF.Functions.ILike(transfer.Number, pattern, "\\") ||
                      (transfer.ShipmentNumber != null && EF.Functions.ILike(transfer.ShipmentNumber, pattern, "\\")) ||
-                     (transfer.ReceiptNumber != null && EF.Functions.ILike(transfer.ReceiptNumber, pattern, "\\")))));
+                     (transfer.ReceiptNumber != null && EF.Functions.ILike(transfer.ReceiptNumber, pattern, "\\"))))));
         }
 
         int total = await query.CountAsync(cancellationToken).ConfigureAwait(false);
@@ -260,6 +261,26 @@ public static class AuditEndpoints
             : CreateAuditItem(entriesById[candidate.Id], actorNames, locationNames))];
 
         return TypedResults.Ok(new AuditLogPage(items, total, safeOffset, safeLimit));
+    }
+
+    /// <summary>
+    /// Makes a text filter written with ILIKE run on the connected database.
+    /// </summary>
+    /// <remarks>
+    /// Only PostgreSQL has ILIKE. SQLite's LIKE already ignores case for ASCII
+    /// letters, so there each call becomes LIKE with the same arguments; left
+    /// as it was, every search failed on SQLite.
+    /// </remarks>
+    private static Expression<Func<T, bool>> ForProvider<T>(PosDbContext context, Expression<Func<T, bool>> filter)
+        => context.IsSqlite ? (Expression<Func<T, bool>>)new LikeForILike().Visit(filter) : filter;
+
+    private sealed class LikeForILike : ExpressionVisitor
+    {
+        protected override Expression VisitMethodCall(MethodCallExpression node)
+            => node.Method.DeclaringType == typeof(NpgsqlDbFunctionsExtensions) &&
+                node.Method.Name == nameof(NpgsqlDbFunctionsExtensions.ILike)
+                ? Expression.Call(typeof(DbFunctionsExtensions), nameof(DbFunctionsExtensions.Like), null, [.. node.Arguments])
+                : base.VisitMethodCall(node);
     }
 
     private static IQueryable<AuditLogEntry> ApplyCategory(IQueryable<AuditLogEntry> query, string? category)

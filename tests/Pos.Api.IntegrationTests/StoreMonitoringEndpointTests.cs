@@ -208,6 +208,13 @@ public sealed class StoreMonitoringEndpointTests(PosApiFactory factory)
             new { allocations = new object[] { new { lineNo = 1, batchId = (Guid?)null, quantity = 5m } } },
             approver);
         picked.StatusCode.Should().Be(HttpStatusCode.OK, await picked.Content.ReadAsStringAsync());
+
+        // The count covers every store, and other tests share this database.
+        using HttpResponseMessage beforeDispatch = await GetAsync(client, "/api/v1/dashboard/store-movements", owner);
+        beforeDispatch.StatusCode.Should().Be(HttpStatusCode.OK, await beforeDispatch.Content.ReadAsStringAsync());
+        using JsonDocument beforeDocument = JsonDocument.Parse(await beforeDispatch.Content.ReadAsStringAsync());
+        int dispatchedBefore = beforeDocument.RootElement.GetProperty("dispatchedTransferCount").GetInt32();
+
         using HttpResponseMessage ready = await PostWithTokenAsync(client, $"/api/v1/transfers/{transferId:D}/ready", approver);
         ready.StatusCode.Should().Be(HttpStatusCode.OK, await ready.Content.ReadAsStringAsync());
         using HttpResponseMessage dispatched = await PostWithTokenAsync(client, $"/api/v1/transfers/{transferId:D}/dispatch", approver);
@@ -252,7 +259,7 @@ public sealed class StoreMonitoringEndpointTests(PosApiFactory factory)
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         JsonElement report = document.RootElement;
-        report.GetProperty("dispatchedTransferCount").GetInt32().Should().Be(1);
+        report.GetProperty("dispatchedTransferCount").GetInt32().Should().Be(dispatchedBefore + 1);
         JsonElement[] stores = [.. report.GetProperty("stores").EnumerateArray()];
         stores.Select(store => store.GetProperty("locationId").GetGuid())
             .Should().Contain([activeStore.Value, quietStore.Value]);
