@@ -219,7 +219,11 @@ else
         {
             <header class="receiving-head"><div><span class="eyebrow">Inventory · inbound stock</span><h1>Goods receiving</h1><p>Record deliveries for downloaded orders headed to your assigned location.</p></div><button type="button" class="receiving-secondary" disabled="@(busy || !connected)" @onclick="DownloadAsync">Refresh</button></header>
             @if (orders.Count == 0) { <div class="receiving-empty"><strong>No downloaded deliveries to show.</strong><span>Connect and refresh to prepare new orders for offline counting.</span></div> }
-            else { <div class="receiving-list">@foreach (OfflineOrder order in orders) { <button type="button" class="receiving-row @(receiving.PurchaseOrderId == order.Id ? "selected" : string.Empty)" @onclick="() => SelectOrderAsync(new ChangeEventArgs { Value = order.Id.ToString() })"><span class="receiving-row-mark" aria-hidden="true">↘</span><span class="receiving-row-main"><strong>@(order.Number ?? "Draft order")</strong><small>@(device?.LocationName ?? "Assigned location") · @order.Lines.Count lines</small></span><span class="receiving-state ready">Ready to receive</span><span class="receiving-row-arrow" aria-hidden="true">→</span></button> }</div> }
+            <div class="receiving-list">
+                @foreach (OfflineOrder order in orders) { <button type="button" class="receiving-row @(receiving.PurchaseOrderId == order.Id ? "selected" : string.Empty)" @onclick="() => OpenOrderAsync(order.Id)"><span class="receiving-row-mark" aria-hidden="true">↘</span><span class="receiving-row-main"><strong>@(order.Number ?? "Draft order")</strong><small>@Units(order.Lines.Sum(DueOn)) units due</small></span><span class="receiving-state ready">@OrderState(order)</span><span class="receiving-row-arrow" aria-hidden="true">→</span></button> }
+                @* A count whose order has since closed stays reachable until it is cleared. *@
+                @foreach (ReceivingWorking count in ClosedOrderCounts) { <button type="button" class="receiving-row @(receiving == count ? "selected" : string.Empty)" @onclick="() => OpenOrderAsync(count.PurchaseOrderId)"><span class="receiving-row-mark" aria-hidden="true">↘</span><span class="receiving-row-main"><strong>@(count.OrderNumber ?? "Saved count")</strong><small>No longer open for receiving</small></span><span class="receiving-state">Saved count</span><span class="receiving-row-arrow" aria-hidden="true">→</span></button> }
+            </div>
 
             @* The same count sheet the desktop receiving screen uses, so staff
                who learn one know the other: the lines with a stepper and a
@@ -254,12 +258,22 @@ else
                                 </div>
                                 <span class="cs-count">@ReceivingCountedLines of @receiving.Lines.Count</span>
                             </div>
+                            @if (receiving.ReplacesEventId is not null) { <p class="cs-note" role="status">You are correcting a count the server did not accept. Sending this one replaces it.</p> }
 
                             <div class="cs-toolbar">
-                                <span class="cs-scan-hint"><AppIcon Name="camera" /> Scan products from each item row</span>
-                                <button type="button" class="cs-btn" disabled="@busy" @onclick="MarkAllArrivedAsync">
-                                    <AppIcon Name="check" /> Mark all arrived
-                                </button>
+                                @if (confirmingStartOver)
+                                {
+                                    <span role="status">Clear this whole count?</span>
+                                    <button type="button" class="cs-btn" @onclick="() => confirmingStartOver = false">Keep it</button>
+                                    <button type="button" class="cs-btn" disabled="@busy" @onclick="StartOverAsync"><AppIcon Name="void" /> Clear count</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="cs-btn" disabled="@(busy || !HasEntries(receiving) && ReceivingOrder is not null)" @onclick="() => confirmingStartOver = true"><AppIcon Name="void" /> Start over</button>
+                                    <button type="button" class="cs-btn" disabled="@busy" @onclick="MarkAllArrivedAsync">
+                                        <AppIcon Name="check" /> Mark all arrived
+                                    </button>
+                                }
                             </div>
                             <p class="cs-help">@(scanMessage ?? "Open a row's scanner, or use the camera below. A scan is matched to the product it belongs to, whichever row it came from.")</p>
                             <p class="cs-note">Count all arrived units, then enter how many are damaged. Usable = arrived − damaged and anything reported as an issue.</p>
@@ -318,7 +332,7 @@ else
                                                 <AppIcon Name="camera" /> Scan barcode
                                             </button>
                                             <button type="button" @onclick="() => OpenReceivingDetail(line)">
-                                                <AppIcon Name="warning" /> Issue &amp; cost
+                                                <AppIcon Name="warning" /> @DetailTitle
                                             </button>
                                         </div>
 
@@ -358,7 +372,7 @@ else
                         {
                             <div class="cs-card">
                                 <div class="cs-card-head">
-                                    <div><div class="cs-eyebrow">Quarantine review</div><h2>Unexpected goods</h2><p>Codes that are not on this order. They are held for review instead of counted into stock.</p></div>
+                                    <div><div class="cs-eyebrow">Quarantine</div><h2>Not on this order</h2><p>These are held in quarantine when you send the count. Everything else goes through as usual.</p></div>
                                     <span class="cs-count">@receiving.UnexpectedGoods.Count</span>
                                 </div>
                                 <div class="cs-form">
@@ -368,6 +382,7 @@ else
                                             <strong>@good.Barcode</strong>
                                             <label class="cs-field">Description<input @bind="good.Description" placeholder="As printed on the carton" /></label>
                                             <label class="cs-field">Quantity<input type="number" min="0" step="0.001" @bind="good.Quantity" /></label>
+                                            <button type="button" class="cs-text-btn" aria-label="Remove @good.Barcode" @onclick="() => RemoveUnexpectedAsync(good)">Remove</button>
                                         </div>
                                     }
                                 </div>
@@ -422,12 +437,12 @@ else
             {
                 <div class="cs-dlg-scrim" @onclick="CloseReceivingDialogs"></div>
                 <div class="cs-dlg" role="dialog" aria-modal="true" aria-labelledby="pwa-detail-title">
-                    <h2 id="pwa-detail-title">Issue &amp; cost</h2>
+                    <h2 id="pwa-detail-title">@DetailTitle</h2>
                     <p class="cs-dlg-product">@detailing.Name</p>
                     <p class="cs-dlg-lead">Anything recorded here comes off the usable count and is reviewed when the delivery reaches the server.</p>
                     <label class="cs-field">Wrong item<input type="number" min="0" step="0.001" @bind="detailing.QuantityWrongItem" /></label>
                     <label class="cs-field">Expired<input type="number" min="0" step="0.001" @bind="detailing.QuantityExpired" /></label>
-                    <label class="cs-field">Unit cost<input type="number" min="0" step="0.01" @bind="detailing.UnitCost" /></label>
+                    @if (ShowsCost) { <label class="cs-field">Unit cost<input type="number" min="0" step="0.01" @bind="detailing.UnitCost" /></label> }
                     @* Downloaded before the server said what each product needs:
                        offer both, since the server may still ask for them. *@
                     @if (OrderedFor(detailing)?.TracksExpiry is null)
@@ -563,7 +578,7 @@ else
             <header class="qr-head"><div><span class="eyebrow">Workspace</span><h1>Pending work</h1><p>Review device edits and send them for server confirmation.</p></div></header>
             @if (HasDeviceOnlyWork) { <p class="notice" role="status">@DeviceWorkWarning</p> }
             <section class="panel"><h2>Synchronization</h2><p>Retries keep the same event ID. Failed work stays on this device for review.</p><div class="actions"><button disabled="@(busy || !connected)" @onclick="DownloadAsync">Refresh downloaded data</button><button class="primary" disabled="@(busy || !connected)" @onclick="SyncAsync">Sync pending work</button></div>
-                @foreach (OfflineOperation operation in operations) { <article class="operation"><strong>@operation.Label</strong><span class="state">@operation.Status</span><small>@operation.UpdatedAtUtc.ToLocalTime().ToString("g") · #@operation.Sequence</small>@if (operation.EntityId is { } id) { <p>Official record: @id</p> }@if (operation.Message is not null) { <p>@operation.Message</p> }@if (operation.EventType == "PwaPurchaseDraft" && (operation.Status is "Needs review" or "Conflict")) { <button @onclick="() => RevisePurchaseAsync(operation)">Revise purchase draft</button> }</article> }
+                @foreach (OfflineOperation operation in operations) { <article class="operation"><strong>@operation.Label</strong><span class="state">@operation.Status</span><small>@operation.UpdatedAtUtc.ToLocalTime().ToString("g") · #@operation.Sequence</small>@if (operation.EntityId is { } id) { <p>Official record: @id</p> }@if (operation.Message is not null) { <p>@operation.Message</p> }@if (operation.EventType == "PwaPurchaseDraft" && (operation.Status is "Needs review" or "Conflict")) { <button @onclick="() => RevisePurchaseAsync(operation)">Revise purchase draft</button> }@if (operation.EventType == "PwaReceivingCount" && (operation.Status is "Needs review" or "Conflict")) { <button @onclick="() => ReviseReceivingAsync(operation)">Correct this count</button> }</article> }
                 @if (operations.Count == 0) { <p>No local operations yet.</p> }
             </section>
         }
@@ -595,9 +610,10 @@ else
     private string enrolmentCode = string.Empty, userName = string.Empty, password = string.Empty, offlinePin = string.Empty;
     private string twoFactorCode = string.Empty, selectedScope = string.Empty;
     private string section = "overview", productSearch = string.Empty, stockSearch = string.Empty, stockFilter = string.Empty, purchaseStage = "all", manualCode = string.Empty, displayName = string.Empty;
-    private int PendingCount => operations.Count(o => o.Status != "Confirmed");
+    private int PendingCount => operations.Count(o => o.Status is not ("Confirmed" or "Replaced"));
     private int SavedFormCount => (purchase.Lines.Count > 0 || purchase.Proposals.Count > 0 || purchase.SupplierId is not null || !string.IsNullOrWhiteSpace(purchase.CustomSupplierName) ? 1 : 0)
         + (receiving.PurchaseOrderId != Guid.Empty || receiving.UnexpectedGoods.Count > 0 ? 1 : 0)
+        + receiving.SetAside.Count
         + (restock.Lines.Count > 0 ? 1 : 0);
     private bool HasDeviceOnlyWork => PendingCount > 0 || SavedFormCount > 0;
     private string DeviceWorkWarning => $"Saved only on this device: {PendingCount} unconfirmed {(PendingCount == 1 ? "edit" : "edits")} and {SavedFormCount} saved {(SavedFormCount == 1 ? "form" : "forms")}. Queue saved forms, then sync and confirm edits before clearing browser or VaultFlow site data.";
@@ -1080,19 +1096,111 @@ else
         await store!.InvokeAsync<string>("queue", "PwaPurchaseDraft", payload, $"Purchase draft · {purchase.Lines.Count} lines");
         purchase = new(); showPurchaseForm = false; await SavePurchaseCoreAsync(); await RefreshOperationsAsync(); ShowQueue(); message = "Purchase draft saved on device and queued for confirmation.";
     });
-    private Task SelectOrderAsync(ChangeEventArgs args) => RunAsync("Opening cached order…", async () =>
+    private Task SelectOrderAsync(ChangeEventArgs args)
+        => Guid.TryParse(args.Value?.ToString(), out Guid orderId) ? OpenOrderAsync(orderId) : Task.CompletedTask;
+
+    /// <summary>Opens an order's count. Opening the one already open, or coming back to one started earlier, keeps what was counted.</summary>
+    private Task OpenOrderAsync(Guid orderId) => RunAsync("Opening cached order…", async () =>
     {
-        if (!Guid.TryParse(args.Value?.ToString(), out Guid orderId)) return;
-        OfflineOrder? order = orders.FirstOrDefault(o => o.Id == orderId);
-        receiving = new ReceivingWorking { PurchaseOrderId = orderId, Lines = order?.Lines.Select(l => new ReceivingWorkingLine { PurchaseOrderLineId = l.Id, Name = l.ProductName ?? l.ProductSku ?? l.ProductId.ToString("D"), UnitCost = l.UnitCost }).ToList() ?? [] };
+        if (orderId == Guid.Empty || orderId == receiving.PurchaseOrderId) return;
+        SwitchTo(receiving.SetAside.FirstOrDefault(count => count.PurchaseOrderId == orderId) ?? NewCount(orderId));
         await SaveReceivingCoreAsync();
     });
+
+    private ReceivingWorking NewCount(Guid orderId)
+    {
+        OfflineOrder? order = orders.FirstOrDefault(o => o.Id == orderId);
+        return new ReceivingWorking { PurchaseOrderId = orderId, OrderNumber = order?.Number, Lines = order?.Lines.Where(l => DueOn(l) > 0m).Select(NewLine).ToList() ?? [] };
+    }
+
+    private static ReceivingWorkingLine NewLine(OfflineOrderLine line)
+        => new() { PurchaseOrderLineId = line.Id, Name = line.ProductName ?? line.ProductSku ?? line.ProductId.ToString("D"), UnitCost = line.UnitCost };
+
+    /// <summary>Makes a count the open one and sets the current one aside if anything was entered.</summary>
+    private void SwitchTo(ReceivingWorking next)
+    {
+        List<ReceivingWorking> aside = [.. receiving.SetAside.Where(count => count != next)];
+        if (HasEntries(receiving)) aside.Add(receiving);
+        receiving.SetAside = [];
+        next.SetAside = aside;
+        receiving = next;
+        confirmingStartOver = false;
+        scanMessage = null;
+    }
+
+    private static bool HasEntries(ReceivingWorking count)
+        => count.ReplacesEventId is not null || count.UnexpectedGoods.Count > 0 || count.DocumentsMissing || count.SupplierReleasedAt is not null
+            || count.SupplierDeliveryReceiptNumber.Length > 0 || count.SupplierOfficialReceiptNumber.Length > 0
+            || count.Lines.Any(line => line.QuantityReceived > 0m || line.QuantityDamaged > 0m || line.QuantityWrongItem > 0m || line.QuantityExpired > 0m);
+
+    private Task StartOverAsync() => RunAsync("Clearing count…", async () =>
+    {
+        ReceivingWorking fresh = orders.Any(o => o.Id == receiving.PurchaseOrderId) ? NewCount(receiving.PurchaseOrderId) : new();
+        fresh.SetAside = receiving.SetAside;
+        receiving = fresh; confirmingStartOver = false; scanMessage = null;
+        await SaveReceivingCoreAsync();
+    });
+
+    /// <summary>Reopens a count the server refused, with everything that was entered.</summary>
+    private Task ReviseReceivingAsync(OfflineOperation operation) => RunAsync("Opening saved count…", async () =>
+    {
+        System.Text.Json.JsonElement payload = await store!.InvokeAsync<System.Text.Json.JsonElement>("operationPayload", operation.EventId.ToString("D"));
+        ReceivingWorking count = System.Text.Json.JsonSerializer.Deserialize<ReceivingWorking>(payload, JsonOptions) ?? new();
+        ReceivingWorking? started = new[] { receiving }.Concat(receiving.SetAside).FirstOrDefault(item => item.PurchaseOrderId == count.PurchaseOrderId && HasEntries(item));
+        if (started is not null && started.ReplacesEventId != operation.EventId)
+            throw new InvalidOperationException("You already started another count for this order. Send it or clear it first, then correct this one.");
+
+        if (started is null)
+        {
+            OfflineOrder order = orders.FirstOrDefault(o => o.Id == count.PurchaseOrderId)
+                ?? throw new InvalidOperationException("This order is no longer open for receiving. Ask the office to check what was recorded.");
+            count.OrderNumber = order.Number;
+            count.ReplacesEventId = operation.EventId;
+            count.SupplierDeliveryReceiptNumber ??= string.Empty;
+            count.SupplierOfficialReceiptNumber ??= string.Empty;
+            if (payload.TryGetProperty("supplierReleasedAtUtc", out System.Text.Json.JsonElement released) && released.ValueKind == System.Text.Json.JsonValueKind.String)
+                count.SupplierReleasedAt = TimeZoneInfo.ConvertTime(released.GetDateTimeOffset(), TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila")).DateTime;
+            // Only counted items were sent; the rest of the order comes back at zero.
+            count.Lines.AddRange(order.Lines.Where(l => DueOn(l) > 0m && count.Lines.All(line => line.PurchaseOrderLineId != l.Id)).Select(NewLine));
+            SwitchTo(count);
+        }
+        else if (started != receiving) SwitchTo(started);
+
+        await SaveReceivingCoreAsync();
+        Navigation.NavigateTo("receiving");
+        message = "Fix the count, then queue it again.";
+    });
+
+    private Task RemoveUnexpectedAsync(UnexpectedGood good)
+    {
+        receiving.UnexpectedGoods.Remove(good);
+        return SaveReceivingCoreAsync();
+    }
+
+    /// <summary>Counts for orders that are no longer in the downloaded list.</summary>
+    private IEnumerable<ReceivingWorking> ClosedOrderCounts
+        => new[] { receiving }.Concat(receiving.SetAside).Where(count => count.PurchaseOrderId != Guid.Empty && HasEntries(count) && orders.All(o => o.Id != count.PurchaseOrderId));
+
+    private static string CountLabel(Guid orderId, string? number) => $"Receiving count · {number ?? orderId.ToString("D")}";
+
+    private string OrderState(OfflineOrder order)
+        => new[] { receiving }.Concat(receiving.SetAside).Any(count => count.PurchaseOrderId == order.Id && HasEntries(count)) ? "Count started"
+            : operations.Any(o => o.EventType == "PwaReceivingCount" && o.Status is "Saved on device" or "Syncing" && o.Label == CountLabel(order.Id, order.Number)) ? "Count waiting to sync"
+            : "Ready to receive";
+
+    /// <summary>Cost is the owner's business, here as on the online receiving form.</summary>
+    private bool ShowsCost => HasRole("Owner");
+    private string DetailTitle => ShowsCost ? "Issue & cost" : "Report an issue";
+    private bool confirmingStartOver;
     // The order behind the open count, so a line can show what was ordered: the
     // working line holds only what was counted.
     private OfflineOrder? ReceivingOrder => orders.FirstOrDefault(o => o.Id == receiving.PurchaseOrderId);
     private OfflineOrderLine? OrderedFor(ReceivingWorkingLine line)
         => ReceivingOrder?.Lines.FirstOrDefault(l => l.Id == line.PurchaseOrderLineId);
-    private decimal DueFor(ReceivingWorkingLine line) => OrderedFor(line)?.OrderedQuantity ?? 0m;
+    private decimal DueFor(ReceivingWorkingLine line) => OrderedFor(line) is { } ordered ? DueOn(ordered) : 0m;
+
+    /// <summary>What the supplier still owes on a line: refused units do not count as delivered.</summary>
+    private static decimal DueOn(OfflineOrderLine line) => Math.Max(0m, line.OrderedQuantity - line.ReceivedQuantity);
     private string? SkuFor(ReceivingWorkingLine line) => OrderedFor(line)?.ProductSku;
 
     /// <summary>What can go on the shelf: everything arrived, less every problem.</summary>
@@ -1241,7 +1349,7 @@ else
         OfflineOrderLine? ordered = order?.Lines.FirstOrDefault(l => l.ProductId == product?.Id);
         ReceivingWorkingLine? line = receiving.Lines.FirstOrDefault(l => l.PurchaseOrderLineId == ordered?.Id);
         if (line is not null) { line.QuantityReceived++; scanMessage = $"Counted one {line.Name}."; }
-        else { UnexpectedGood? unexpected = receiving.UnexpectedGoods.FirstOrDefault(g => g.Barcode.Equals(code, StringComparison.OrdinalIgnoreCase)); if (unexpected is null) receiving.UnexpectedGoods.Add(new UnexpectedGood { Barcode = code, Description = product?.Name ?? string.Empty }); else unexpected.Quantity++; scanMessage = $"{code} needs quarantine review."; }
+        else { UnexpectedGood? unexpected = receiving.UnexpectedGoods.FirstOrDefault(g => g.Barcode.Equals(code, StringComparison.OrdinalIgnoreCase)); if (unexpected is null) receiving.UnexpectedGoods.Add(new UnexpectedGood { Barcode = code, Description = product?.Name ?? string.Empty }); else unexpected.Quantity++; scanMessage = $"{product?.Name ?? code} is not due on this order. It will be held in quarantine."; }
         await SaveReceivingCoreAsync(); StateHasChanged();
     }
     private Task SaveReceivingCoreAsync() => store!.InvokeVoidAsync("saveWorking", "receiving", receiving).AsTask();
@@ -1252,8 +1360,8 @@ else
         if (receiving.PurchaseOrderId == Guid.Empty || (receiving.Lines.All(l => l.QuantityReceived <= 0) && receiving.UnexpectedGoods.Count == 0)) throw new InvalidOperationException("Count at least one item.");
         if (receiving.Lines.Any(l => l.QuantityReceived < 0 || l.QuantityDamaged < 0 || l.QuantityWrongItem < 0 || l.QuantityExpired < 0 || l.UnitCost < 0)) throw new InvalidOperationException("Quantities and costs cannot be negative.");
         if (ReceivingProblem is { } problem) throw new InvalidOperationException(problem);
-        await store!.InvokeAsync<string>("queue", "PwaReceivingCount", new { receiving.PurchaseOrderId, Lines = LinesToSend(), receiving.UnexpectedGoods, receiving.DocumentsMissing, receiving.SupplierDeliveryReceiptNumber, receiving.SupplierOfficialReceiptNumber, SupplierReleasedAtUtc = SupplierReleasedAtUtc(), }, $"Receiving count · {receiving.PurchaseOrderId:D}");
-        receiving = new(); await SaveReceivingCoreAsync(); await RefreshOperationsAsync(); ShowQueue(); message = "Count saved on device. Stock remains pending server confirmation.";
+        await store!.InvokeAsync<string>("queue", "PwaReceivingCount", new { receiving.PurchaseOrderId, Lines = LinesToSend(), receiving.UnexpectedGoods, receiving.DocumentsMissing, receiving.SupplierDeliveryReceiptNumber, receiving.SupplierOfficialReceiptNumber, SupplierReleasedAtUtc = SupplierReleasedAtUtc(), receiving.ReplacesEventId }, CountLabel(receiving.PurchaseOrderId, receiving.OrderNumber ?? ReceivingOrder?.Number), receiving.ReplacesEventId?.ToString("D"));
+        receiving = new() { SetAside = receiving.SetAside }; await SaveReceivingCoreAsync(); await RefreshOperationsAsync(); ShowQueue(); message = "Count saved on device. Stock remains pending server confirmation.";
     });
     private async Task AddRestockLine(OfflineProduct product)
     {
@@ -1283,7 +1391,12 @@ else
         restock = new(); await SaveRestockCoreAsync(); await RefreshOperationsAsync(); ShowQueue(); message = "Restock draft saved on device. It is sent for approval when Wi-Fi returns.";
     });
     private async Task RefreshOperationsAsync() => operations = await store!.InvokeAsync<List<OfflineOperation>>("operations") ?? [];    private Task SyncAsync() => RunAsync("Synchronizing…", async () => { await SyncCoreAsync(); message = "Sync attempt finished. Review each operation status."; });
-    private async Task SyncCoreAsync() { await store!.InvokeVoidAsync("synchronize"); await RefreshOperationsAsync(); }
+    private async Task SyncCoreAsync()
+    {
+        SyncView? result = await store!.InvokeAsync<SyncView?>("synchronize");
+        if (result?.Snapshot is { } fresh) { snapshot = fresh; PrepareSnapshot(); }
+        await RefreshOperationsAsync();
+    }
     private Task DownloadAsync() => RunAsync("Refreshing data…", async () => { snapshot = await store!.InvokeAsync<OfflineSnapshot>("download"); PrepareSnapshot(); message = "Downloaded data refreshed."; });
     [JSInvokable]
     public async Task OnBrowserResume()
@@ -1319,6 +1432,7 @@ else
 
         /// <summary>Roles drive the same restock and purchasing gates the online nav uses.</summary>
         public List<string> Roles { get; set; } = []; }
+    private sealed class SyncView { public OfflineSnapshot? Snapshot { get; set; } }
     private sealed class UnlockView { public string DisplayName { get; set; } = string.Empty;
         public List<string> Permissions { get; set; } = [];
 

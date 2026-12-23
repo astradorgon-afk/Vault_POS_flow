@@ -44,7 +44,7 @@ public sealed class SyncFailureService(
         Guid failureId,
         CancellationToken cancellationToken)
     {
-        SyncFailure? failure = await context.SyncFailures
+        SyncFailure? failure = await context.SyncFailures.AsTracking()
             .SingleOrDefaultAsync(f => f.Id == failureId, cancellationToken)
             .ConfigureAwait(false);
 
@@ -71,7 +71,7 @@ public sealed class SyncFailureService(
         string note,
         CancellationToken cancellationToken)
     {
-        SyncFailure? failure = await context.SyncFailures
+        SyncFailure? failure = await context.SyncFailures.AsTracking()
             .SingleOrDefaultAsync(f => f.Id == failureId, cancellationToken)
             .ConfigureAwait(false);
 

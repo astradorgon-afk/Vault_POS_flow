@@ -7,6 +7,7 @@ using Pos.Application.Common.Messaging;
 using Pos.Application.Sales;
 using Pos.Application.Catalog;
 using Pos.Application.Purchasing;
+using Pos.Application.Quarantine;
 using Pos.Application.Transfers;
 using Pos.Domain.Common;
 using Pos.Domain.Devices;
@@ -14,6 +15,7 @@ using Pos.Domain.Locations;
 using Pos.Domain.Organizations;
 using Pos.Domain.Transfers;
 using Pos.Domain.Purchasing;
+using Pos.Domain.Quarantine;
 using Pos.Infrastructure.Offline;
 using Pos.Infrastructure.Persistence;
 
@@ -28,6 +30,8 @@ public sealed class SyncPushService(
     IUnitOfWork unitOfWork,
     ICurrentUserOverride replayOverride)
 {
+    // The context reads without tracking by default. Whatever is changed here must
+    // be read with AsTracking, or the change is dropped without an error.
     private static readonly TimeSpan GapTimeout = TimeSpan.FromMinutes(30);
     private static readonly JsonSerializerOptions PwaJsonOptions = new() { PropertyNameCaseInsensitive = true };
 
@@ -47,7 +51,7 @@ public sealed class SyncPushService(
             return SyncPushResponse.Refused("sync.device_binding", "The upload device does not match the authenticated device.");
         }
 
-        Device? device = await context.Devices
+        Device? device = await context.Devices.AsTracking()
             .SingleOrDefaultAsync(d => d.Id == authenticatedDevice.Value, cancellationToken)
             .ConfigureAwait(false);
 
@@ -73,6 +77,10 @@ public sealed class SyncPushService(
                 cancellationToken).ConfigureAwait(false));
         }
 
+        // A refused event clears what was being tracked, so the device is read again.
+        device = await context.Devices.AsTracking()
+            .SingleAsync(d => d.Id == authenticatedDevice.Value, cancellationToken)
+            .ConfigureAwait(false);
         device.RecordSync(now);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
@@ -88,7 +96,7 @@ public sealed class SyncPushService(
     /// <summary>Retries one stored event under its original device identity.</summary>
     public async Task<Result> RetryFailureAsync(Guid failureId, CancellationToken cancellationToken)
     {
-        SyncFailure? failure = await context.SyncFailures
+        SyncFailure? failure = await context.SyncFailures.AsTracking()
             .SingleOrDefaultAsync(f => f.Id == failureId, cancellationToken)
             .ConfigureAwait(false);
         if (failure is null)
@@ -103,7 +111,7 @@ public sealed class SyncPushService(
             return Result.Failure(Error.Conflict("sync.failure_not_due", "The synchronization failure is not due for retry."));
         }
 
-        ProcessedSyncEvent? stored = await context.ProcessedSyncEvents
+        ProcessedSyncEvent? stored = await context.ProcessedSyncEvents.AsTracking()
             .SingleOrDefaultAsync(e => e.EventId == failure.EventId, cancellationToken)
             .ConfigureAwait(false);
         if (stored is null || !IsReplayableEvent(stored.EventType))
@@ -142,7 +150,7 @@ public sealed class SyncPushService(
             await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
         }
         context.ChangeTracker.Clear();
-        SyncFailure retry = await context.SyncFailures.SingleAsync(f => f.Id == failureId, cancellationToken)
+        SyncFailure retry = await context.SyncFailures.AsTracking().SingleAsync(f => f.Id == failureId, cancellationToken)
             .ConfigureAwait(false);
         retry.ScheduleRetry(now);
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -220,7 +228,7 @@ public sealed class SyncPushService(
             return SyncPushEventResult.Rejected(item.EventId, "sync.event_scope", "The event identity or location is outside the authenticated device scope.");
         }
 
-        SyncDeviceCheckpoint? existingCheckpoint = await context.SyncDeviceCheckpoints
+        SyncDeviceCheckpoint? existingCheckpoint = await context.SyncDeviceCheckpoints.AsTracking()
             .SingleOrDefaultAsync(c => c.DeviceId == new DeviceId(deviceId), cancellationToken)
             .ConfigureAwait(false);
         bool isNewCheckpoint = existingCheckpoint is null;
@@ -334,7 +342,6 @@ public sealed class SyncPushService(
 
             string? remediation = RemediationForReplayFailure(replay.Error);
             bool hardConflict = replay.Error.Type == ErrorType.Conflict &&
-                replay.Error.Code != "sync.unexpected_goods" &&
                 (item.EventType is "TransferReceived" or "PwaPurchaseDraft" or "PwaReceivingCount"
                     or "PwaRestockDraft");
             SyncProcessingOutcome failedOutcome = hardConflict
@@ -346,7 +353,7 @@ public sealed class SyncPushService(
             context.ChangeTracker.Clear();
             await using IUnitOfWorkTransaction failureTransaction =
                 await unitOfWork.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-            SyncDeviceCheckpoint? reloadedCheckpoint = await context.SyncDeviceCheckpoints
+            SyncDeviceCheckpoint? reloadedCheckpoint = await context.SyncDeviceCheckpoints.AsTracking()
                 .SingleOrDefaultAsync(c => c.DeviceId == new DeviceId(deviceId), cancellationToken)
                 .ConfigureAwait(false);
             isNewCheckpoint = reloadedCheckpoint is null;
@@ -557,9 +564,22 @@ public sealed class SyncPushService(
             return Result<Guid>.Failure(Error.Validation("sync.receiving_invalid", "The receiving count has no valid lines."));
         }
 
-        if (payload.UnexpectedGoods.Count > 0)
+        // An item left at zero is not in this delivery. It is dropped here because
+        // a receipt asks for a date and lot on every line it is given.
+        GoodsReceiptLineSpec[] counted = [.. payload.Lines
+            .Where(line => line.QuantityReceived != 0m || line.QuantityDamaged != 0m
+                || line.QuantityWrongItem != 0m || line.QuantityExpired != 0m)
+            .Select(line => new GoodsReceiptLineSpec(
+                new PurchaseOrderLineId(line.PurchaseOrderLineId), line.QuantityReceived,
+                line.QuantityDamaged, line.QuantityWrongItem, line.QuantityExpired,
+                line.UnitCost, line.LotNumber, line.ManufacturedOn, line.ExpiresOn))];
+        QuarantineLineSpec[] unexpected = [.. payload.UnexpectedGoods
+            .Where(good => good.Quantity != 0m)
+            .Select(good => new QuarantineLineSpec(good.Barcode ?? string.Empty, good.Quantity,
+                ClaimedProductName: string.IsNullOrWhiteSpace(good.Description) ? null : good.Description))];
+        if (counted.Length == 0 && unexpected.Length == 0)
         {
-            return Result<Guid>.Failure(Error.Conflict("sync.unexpected_goods", "Unexpected goods require quarantine review before this receipt can be posted."));
+            return Result<Guid>.Failure(Error.Validation("sync.receiving_invalid", "The receiving count has no valid lines."));
         }
 
         PurchaseOrder? order = await context.PurchaseOrders.AsNoTracking()
@@ -570,18 +590,76 @@ public sealed class SyncPushService(
             return Result<Guid>.Failure(Error.Conflict("sync.order_changed", "The cached order is no longer available at this location."));
         }
 
-        Result<GoodsReceiptId> receipt = await dispatcher.SendAsync(new CreateGoodsReceiptCommand(
-            new PurchaseOrderId(payload.PurchaseOrderId),
-            [.. payload.Lines.Select(line => new GoodsReceiptLineSpec(
-                new PurchaseOrderLineId(line.PurchaseOrderLineId), line.QuantityReceived,
-                line.QuantityDamaged, line.QuantityWrongItem, line.QuantityExpired,
-                line.UnitCost, line.LotNumber, line.ManufacturedOn, line.ExpiresOn))],
-            payload.DocumentsMissing,
-            payload.SupplierDeliveryReceiptNumber,
-            payload.SupplierOfficialReceiptNumber,
-            payload.SupplierReleasedAtUtc), cancellationToken).ConfigureAwait(false);
+        List<EventId> replaced = [];
+        for (Guid? id = payload.ReplacesEventId; id is { } earlier && replaced.Count < 50;)
+        {
+            EventId earlierId = new(earlier);
+            ProcessedSyncEvent? previous = await context.ProcessedSyncEvents.AsNoTracking()
+                .SingleOrDefaultAsync(e => e.EventId == earlierId && e.EventType == item.EventType
+                    && e.UserId == new UserId(item.UserId), cancellationToken)
+                .ConfigureAwait(false);
+            if (previous is null || replaced.Contains(earlierId))
+            {
+                break;
+            }
 
-        return receipt.IsSuccess ? Result<Guid>.Success(receipt.Value.Value) : Result<Guid>.Failure(receipt.Errors);
+            if (previous.Outcome == SyncProcessingOutcome.Accepted)
+            {
+                return Result<Guid>.Failure(Error.Conflict("sync.count_already_recorded",
+                    "The office already recorded the first version of this count. Refresh to see what is still due."));
+            }
+
+            replaced.Add(earlierId);
+            id = JsonSerializer.Deserialize<PwaReceivingSyncPayload>(previous.PayloadJson, PwaJsonOptions)?.ReplacesEventId;
+        }
+
+        // Goods that are not on the order are held on their own incident, in the
+        // same transaction, so they never keep the counted goods waiting.
+        Guid recorded = Guid.Empty;
+        if (unexpected.Length > 0)
+        {
+            Result<QuarantineIncidentId> held = await dispatcher.SendAsync(new CreateQuarantineIncidentCommand(
+                order.DestinationLocationId, unexpected,
+                $"Found while receiving {order.Number ?? "an order"}."), cancellationToken).ConfigureAwait(false);
+            if (held.IsFailure)
+            {
+                return Result<Guid>.Failure(held.Errors);
+            }
+
+            recorded = held.Value.Value;
+        }
+
+        if (counted.Length > 0)
+        {
+            Result<GoodsReceiptId> receipt = await dispatcher.SendAsync(new CreateGoodsReceiptCommand(
+                new PurchaseOrderId(payload.PurchaseOrderId),
+                counted,
+                payload.DocumentsMissing,
+                payload.SupplierDeliveryReceiptNumber,
+                payload.SupplierOfficialReceiptNumber,
+                payload.SupplierReleasedAtUtc), cancellationToken).ConfigureAwait(false);
+            if (receipt.IsFailure)
+            {
+                return Result<Guid>.Failure(receipt.Errors);
+            }
+
+            recorded = receipt.Value.Value;
+        }
+
+        // Close the refused versions, so a later retry cannot record them as well.
+        if (replaced.Count > 0)
+        {
+            List<SyncFailure> open = await context.SyncFailures.AsTracking()
+                .Where(f => replaced.Contains(f.EventId) && f.Status != SyncFailureStatus.Resolved)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+            foreach (SyncFailure failure in open)
+            {
+                failure.Dismiss(clock.UtcNow, "Replaced by a corrected count.");
+            }
+        }
+
+        return Result<Guid>.Success(recorded);
     }
 
     /// <summary>

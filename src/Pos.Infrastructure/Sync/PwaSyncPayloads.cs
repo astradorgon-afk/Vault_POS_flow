@@ -26,7 +26,10 @@ public sealed record PwaPurchaseLine(
     decimal OrderedQuantity,
     decimal UnitCost);
 
-/// <summary>Physical counts against a previously downloaded order.</summary>
+/// <summary>
+/// Physical counts against a previously downloaded order. ReplacesEventId names
+/// the refused count this one corrects, so only one of the two is ever recorded.
+/// </summary>
 public sealed record PwaReceivingSyncPayload(
     Guid PurchaseOrderId,
     IReadOnlyList<PwaReceivingLine> Lines,
@@ -34,7 +37,8 @@ public sealed record PwaReceivingSyncPayload(
     bool DocumentsMissing,
     string? SupplierDeliveryReceiptNumber = null,
     string? SupplierOfficialReceiptNumber = null,
-    DateTimeOffset? SupplierReleasedAtUtc = null);
+    DateTimeOffset? SupplierReleasedAtUtc = null,
+    Guid? ReplacesEventId = null);
 
 public sealed record PwaReceivingLine(
     Guid PurchaseOrderLineId,

@@ -10,6 +10,8 @@ const unitId = '71e7f562-1191-4531-9af4-71397327096c';
 const orderId = '62c940fc-99d0-47b5-a32d-3fa3a60dde42';
 const milkId = '0b0c3a4e-4a55-4c62-9a51-6f1a35a5c001';
 const tinsId = '0b0c3a4e-4a55-4c62-9a51-6f1a35a5c002';
+const doneId = '0b0c3a4e-4a55-4c62-9a51-6f1a35a5c003';
+const otherOrderId = '0b0c3a4e-4a55-4c62-9a51-6f1a35a5c004';
 const permissions = ['purchase.create', 'purchase.view', 'purchase.receive', 'inventory.view'];
 // The menu follows the online site: purchase orders belong to the owner.
 const roles = ['Owner'];
@@ -22,12 +24,15 @@ const snapshot = {
   stockLevels: { locationId, name: 'Pilot store', products: [{ productId, sku: 'TEST-1',
     name: 'Test rice', available: 12, inTransit: 2, onHold: 1, status: 'Healthy' }] },
   orders: [{ id: orderId, number: 'PO-PILOT', status: 'Ordered', destinationLocationId: locationId,
-    lines: [{ id: productId, productId, productName: 'Test rice', orderedQuantity: 10, unitCost: 11,
+    lines: [{ id: productId, productId, productName: 'Test rice', orderedQuantity: 10, receivedQuantity: 4, unitCost: 11,
       tracksBatches: false, tracksExpiry: false },
     { id: milkId, productId: milkId, productName: 'Test milk', orderedQuantity: 6, unitCost: 80,
       tracksBatches: true, tracksExpiry: true },
     { id: tinsId, productId: tinsId, productName: 'Test tins', orderedQuantity: 4, unitCost: 50,
-      tracksBatches: false, tracksExpiry: true }] }],
+      tracksBatches: false, tracksExpiry: true },
+    { id: doneId, productId: doneId, productName: 'Test done', orderedQuantity: 3, receivedQuantity: 3, unitCost: 5 }] },
+  { id: otherOrderId, number: 'PO-OTHER', status: 'Ordered', destinationLocationId: locationId,
+    lines: [{ id: otherOrderId, productId, productName: 'Other rice', orderedQuantity: 2, unitCost: 11 }] }],
   downloadedAtUtc: new Date().toISOString(),
 };
 // A realistic catalog-sized encrypted payload must survive storage and unlock;
@@ -80,7 +85,10 @@ async function expectAvailable(page, quantity) {
           uploads.push(...events);
           localStorage.setItem('pwa-smoke-uploads', JSON.stringify(uploads));
           if (uploads.length === 1) throw new TypeError('Uncertain response');
-          return json({ results: events.map(event => ({ eventId: event.eventId, outcome: 'Accepted' })) });
+          // The first version of a receiving count is refused, so it has to be corrected.
+          return json({ results: events.map(event => ({ eventId: event.eventId,
+            ...(event.eventType === 'PwaReceivingCount' && !event.payload.replacesEventId
+              ? { outcome: 'Rejected', message: 'Check the count.' } : { outcome: 'Accepted' }) })) });
         }
         return new Response(null, { status: 404 });
       };
@@ -214,6 +222,21 @@ async function expectAvailable(page, quantity) {
       throw new Error('Receiving quantity did not survive an offline reload.');
     if (await page.getByLabel('Description', { exact: true }).inputValue() !== 'Unexpected box')
       throw new Error('Quarantine detail did not survive an offline reload.');
+    // What already arrived is not due again, and a finished product is not listed.
+    await page.getByRole('button', { name: 'Receive all 6', exact: true }).first().waitFor();
+    if (await page.getByRole('article', { name: 'Test done' }).count())
+      throw new Error('A product that fully arrived is still listed.');
+    // Opening the same order again, or another one and back, keeps the count.
+    const orderRow = number => page.locator('.receiving-row', { hasText: number });
+    await orderRow('PO-PILOT').click();
+    await orderRow('PO-OTHER').click();
+    await page.getByLabel('Arrived quantity for Other rice', { exact: true }).waitFor();
+    if (!/Count started/.test(await orderRow('PO-PILOT').innerText()))
+      throw new Error('The order does not show that a count was started.');
+    await orderRow('PO-PILOT').click();
+    await page.getByLabel('Arrived quantity for Test rice', { exact: true }).waitFor();
+    if (await page.getByLabel('Arrived quantity for Test rice', { exact: true }).inputValue() !== '1')
+      throw new Error('Switching orders lost the count.');
     // A product that expires asks for its date and lot once counted; others never do.
     const queueCount = page.getByRole('button', { name: 'Queue receiving count' });
     const expiry = page.getByLabel('Expiry date for Test milk', { exact: true });
@@ -244,7 +267,23 @@ async function expectAvailable(page, quantity) {
     if (lines.length !== 2 || lines[0].purchaseOrderLineId !== productId || lines[0].expiresOn || lines[0].lotNumber ||
       lines[1].purchaseOrderLineId !== milkId || lines[1].expiresOn !== '2099-06-01' || lines[1].lotNumber !== 'MILK-7')
       throw new Error(`Receiving count was sent wrongly: ${JSON.stringify(lines)}`);
+    // A refused count opens again as it was entered and replaces the first one.
+    await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: /Pending work/ }).click();
+    await page.getByRole('button', { name: 'Correct this count' }).click();
+    if (await expiry.inputValue() !== '2099-06-01' ||
+      await page.getByLabel('Description', { exact: true }).inputValue() !== 'Unexpected box')
+      throw new Error('The refused count did not come back as it was entered.');
+    await page.getByRole('button', { name: 'One more Test tins', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'One more Test milk', exact: true }).click();
+    await queueCount.click();
+    await page.getByText('Replaced', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Sync pending work' }).click();
+    const corrected = await page.waitForFunction(() => JSON.parse(localStorage.getItem('pwa-smoke-uploads') || '[]')
+      .find(item => item.payload.replacesEventId)).then(handle => handle.jsonValue());
+    if (corrected.payload.replacesEventId !== sent.eventId || corrected.payload.lines[1].quantityReceived !== 2)
+      throw new Error(`The corrected count was sent wrongly: ${JSON.stringify(corrected.payload)}`);
+    await page.getByRole('button', { name: 'Correct this count' }).waitFor({ state: 'detached' });
     if (errors.length) throw new Error(errors.join('; '));
-    console.log('Published PWA workflow passed: offline unlock, inventory, draft, receiving/quarantine reload, expiry and lot, idempotent retry, employee separation and two tabs.');
+    console.log('Published PWA workflow passed: offline unlock, inventory, draft, receiving/quarantine reload, expiry and lot, saved counts per order, correcting a refused count, idempotent retry, employee separation and two tabs.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

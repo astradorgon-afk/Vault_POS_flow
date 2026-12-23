@@ -83,6 +83,9 @@ public sealed record PurchaseOrderLineSummary(
 
     /// <summary>Whether receiving it needs an expiry date.</summary>
     public bool TracksExpiry { get; init; }
+
+    /// <summary>Good units received so far. Refused units are still owed, so they do not count.</summary>
+    public decimal ReceivedQuantity { get; init; }
 }
 
 /// <summary>An approval decision recorded against a purchase order.</summary>
@@ -417,22 +420,13 @@ public static class PurchaseEndpoints
             return orders;
         }
 
-        // SQLite stores decimals as text, so the sums are taken in memory.
         List<PurchaseOrderLine> lines = await context.PurchaseOrderLines
             .AsNoTracking()
             .Where(l => ids.Contains(l.PurchaseOrderId))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        List<GoodsReceiptLine> received = await context.GoodsReceipts
-            .AsNoTracking()
-            .Where(r => ids.Contains(r.PurchaseOrderId) && r.Status == GoodsReceiptStatus.Posted)
-            .SelectMany(r => r.Lines)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        Dictionary<PurchaseOrderLineId, decimal> goodByLine = received
-            .GroupBy(l => l.PurchaseOrderLineId)
-            .ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityReceived - l.QuantityRejected));
+        Dictionary<PurchaseOrderLineId, decimal> goodByLine =
+            await GoodUnitsByLineAsync(context, ids, cancellationToken).ConfigureAwait(false);
         Dictionary<Guid, decimal> outstanding = lines
             .GroupBy(l => l.PurchaseOrderId.Value)
             .ToDictionary(
@@ -440,6 +434,24 @@ public static class PurchaseEndpoints
                 g => g.Sum(l => Math.Max(0m, l.OrderedQuantity - goodByLine.GetValueOrDefault(l.Id))));
 
         return [.. orders.Select(o => outstanding.TryGetValue(o.Id, out decimal due) ? o with { OutstandingQuantity = due } : o)];
+    }
+
+    private static async Task<Dictionary<PurchaseOrderLineId, decimal>> GoodUnitsByLineAsync(
+        PosDbContext context,
+        PurchaseOrderId[] orderIds,
+        CancellationToken cancellationToken)
+    {
+        // SQLite stores decimals as text, so the sums are taken in memory.
+        List<GoodsReceiptLine> received = await context.GoodsReceipts
+            .AsNoTracking()
+            .Where(r => orderIds.Contains(r.PurchaseOrderId) && r.Status == GoodsReceiptStatus.Posted)
+            .SelectMany(r => r.Lines)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return received
+            .GroupBy(l => l.PurchaseOrderLineId)
+            .ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityReceived - l.QuantityRejected));
     }
 
     private static async Task<IResult> CreatePurchaseOrderAsync(
@@ -539,12 +551,16 @@ public static class PurchaseEndpoints
             .ToDictionaryAsync(p => p.Id, cancellationToken)
             .ConfigureAwait(false);
 
+        Dictionary<PurchaseOrderLineId, decimal> goodByLine =
+            await GoodUnitsByLineAsync(context, [new PurchaseOrderId(id)], cancellationToken).ConfigureAwait(false);
+
         return TypedResults.Ok(detail with
         {
             ReceivingTimeZoneId = receivingTimeZone,
             Lines = [.. detail.Lines.Select(line => names.TryGetValue(line.ProductId, out LineProduct? product)
                 ? line with
                 {
+                    ReceivedQuantity = goodByLine.GetValueOrDefault(new PurchaseOrderLineId(line.Id)),
                     ProductSku = product.Sku,
                     ProductName = product.Name,
                     TracksBatches = product.TracksBatches,

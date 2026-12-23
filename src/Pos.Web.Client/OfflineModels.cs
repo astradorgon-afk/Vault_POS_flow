@@ -101,6 +101,9 @@ public sealed class OfflineOrderLine
     public string? ProductSku { get; set; }
     public decimal OrderedQuantity { get; set; }
 
+    /// <summary>Good units received before this download; the rest is still due.</summary>
+    public decimal ReceivedQuantity { get; set; }
+
     /// <summary>Whether receiving it needs a lot number. Null in data downloaded before the server said.</summary>
     public bool? TracksBatches { get; set; }
 
@@ -141,6 +144,18 @@ public sealed class ProposedProduct
 public sealed class ReceivingWorking
 {
     public Guid PurchaseOrderId { get; set; }
+
+    /// <summary>The order's number, kept so the count can be named after the order closes.</summary>
+    public string? OrderNumber { get; set; }
+
+    /// <summary>The refused count this one corrects, so the server records only one of them.</summary>
+    public Guid? ReplacesEventId { get; set; }
+
+    /// <summary>
+    /// Counts started on other orders and set aside. They are stored inside the
+    /// open count so that switching orders is one write and can lose neither.
+    /// </summary>
+    public List<ReceivingWorking> SetAside { get; set; } = [];
     public bool DocumentsMissing { get; set; }
 
     /// <summary>The supplier's DR number, as printed on their paperwork.</summary>

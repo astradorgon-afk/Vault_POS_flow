@@ -12,12 +12,14 @@ using Pos.Application.Identity;
 using Pos.Application.Sales;
 using Pos.Application.Catalog;
 using Pos.Application.Purchasing;
+using Pos.Application.Quarantine;
 using Pos.Application.Transfers;
 using NSubstitute;
 using Pos.Domain.Common;
 using Pos.Domain.Devices;
 using Pos.Domain.Locations;
 using Pos.Domain.Organizations;
+using Pos.Domain.Purchasing;
 using Pos.Domain.Sales;
 using Pos.Domain.Transfers;
 using Pos.Infrastructure.Configuration;
@@ -636,24 +638,131 @@ public sealed class SyncPushServiceTests
     }
 
     [Fact]
-    public async Task PwaUnexpectedGoods_AreRetainedForReviewWithoutPostingStock()
+    public async Task PwaUnexpectedGoods_AreHeldInQuarantine_AndTheCountedGoodsStillGoThrough()
     {
         await using TestHost host = await TestHost.CreateAsync();
-        PwaReceivingSyncPayload payload = new(
-            Guid.NewGuid(),
-            [new PwaReceivingLine(Guid.NewGuid(), 1m, 0m, 0m, 0m, 10m, null, null, null)],
-            [new PwaUnexpectedGood("UNKNOWN", "Extra box", 1m)],
-            false);
-        SyncPushEvent item = host.Event(1, System.Text.Json.JsonSerializer.Serialize(payload), "PwaReceivingCount");
+        PurchaseOrder order = await host.AddOrderAsync();
+        Guid line = order.Lines.Single().Id.Value;
+        GoodsReceiptId receipt = GoodsReceiptId.New();
+        host.ReceiptsReturn(Result<GoodsReceiptId>.Success(receipt));
+        host.QuarantineReturns(Result<QuarantineIncidentId>.Success(QuarantineIncidentId.New()));
+        SyncPushEvent item = Count(host, 1, new(order.Id.Value,
+            [Line(line, 4m), Line(Guid.NewGuid(), 0m)],
+            [new PwaUnexpectedGood("UNKNOWN", "Extra box", 2m)], false));
 
-        SyncPushResponse response = await host.Service.PushAsync(
-            new SyncPushRequest(host.Device.Id.Value, host.Now, 1, [item]), CancellationToken.None);
+        SyncPushEventResult result = await PushAsync(host, item);
 
-        response.Results.Single().Outcome.Should().Be("RequiresReview");
-        response.Results.Single().ErrorCode.Should().Be("sync.unexpected_goods");
+        result.Outcome.Should().Be("Accepted");
+        result.EntityId.Should().Be(receipt.Value);
+        await host.Dispatcher.Received(1).SendAsync<QuarantineIncidentId>(
+            Arg.Is<CreateQuarantineIncidentCommand>(command =>
+                command.LocationId == host.Location && command.Lines.Single().Barcode == "UNKNOWN" &&
+                command.Lines.Single().Quantity == 2m && command.Lines.Single().ClaimedProductName == "Extra box"),
+            Arg.Any<CancellationToken>());
+        // The line at zero is not in this delivery, so it is not sent on.
+        await host.Dispatcher.Received(1).SendAsync<GoodsReceiptId>(
+            Arg.Is<CreateGoodsReceiptCommand>(command => command.Lines.Single().PurchaseOrderLineId.Value == line),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PwaUnexpectedGoods_OnTheirOwn_AreHeldWithoutAReceipt()
+    {
+        await using TestHost host = await TestHost.CreateAsync();
+        PurchaseOrder order = await host.AddOrderAsync();
+        QuarantineIncidentId incident = QuarantineIncidentId.New();
+        host.QuarantineReturns(Result<QuarantineIncidentId>.Success(incident));
+
+        SyncPushEventResult result = await PushAsync(host, Count(host, 1, new(order.Id.Value,
+            [Line(order.Lines.Single().Id.Value, 0m)], [new PwaUnexpectedGood("UNKNOWN", "", 1m)], false)));
+
+        result.Outcome.Should().Be("Accepted");
+        result.EntityId.Should().Be(incident.Value);
         await host.Dispatcher.DidNotReceive().SendAsync<GoodsReceiptId>(
             Arg.Any<CreateGoodsReceiptCommand>(), Arg.Any<CancellationToken>());
     }
+
+    [Fact]
+    public async Task PwaUnexpectedGoods_AreRolledBack_WhenTheCountIsRefused()
+    {
+        await using TestHost host = await TestHost.CreateAsync();
+        PurchaseOrder order = await host.AddOrderAsync();
+        host.QuarantineReturns(Result<QuarantineIncidentId>.Success(QuarantineIncidentId.New()));
+        host.ReceiptsReturn(Result<GoodsReceiptId>.Failure(PurchasingErrors.ReceiptExpiryRequired(1)));
+
+        SyncPushEventResult result = await PushAsync(host, Count(host, 1, new(order.Id.Value,
+            [Line(order.Lines.Single().Id.Value, 4m)], [new PwaUnexpectedGood("UNKNOWN", "", 1m)], false)));
+
+        result.Outcome.Should().Be("Rejected");
+        await host.Transaction.Received(1).RollbackAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CorrectedPwaCount_ClosesEveryRefusedVersion_SoNoneCanBeRecordedLater()
+    {
+        await using TestHost host = await TestHost.CreateAsync();
+        PurchaseOrder order = await host.AddOrderAsync();
+        Guid line = order.Lines.Single().Id.Value;
+        host.ReceiptsReturn(Result<GoodsReceiptId>.Failure(PurchasingErrors.ReceiptExpiryRequired(1)));
+        SyncPushEvent first = Count(host, 1, new(order.Id.Value, [Line(line, 4m)], [], false));
+        SyncPushEvent second = Count(host, 2, new(order.Id.Value, [Line(line, 5m)], [], false, ReplacesEventId: first.EventId));
+        (await PushAsync(host, first)).Outcome.Should().Be("Rejected");
+        (await PushAsync(host, second)).Outcome.Should().Be("Rejected");
+        (await host.Failures.ListAsync(10, CancellationToken.None)).Should().HaveCount(2);
+
+        host.ReceiptsReturn(Result<GoodsReceiptId>.Success(GoodsReceiptId.New()));
+        SyncPushEvent third = Count(host, 3, new(order.Id.Value, [Line(line, 6m)], [], false, ReplacesEventId: second.EventId));
+        (await PushAsync(host, third)).Outcome.Should().Be("Accepted");
+
+        (await host.Failures.ListAsync(10, CancellationToken.None)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CorrectedPwaCount_IsRefused_WhenTheFirstVersionWasAlreadyRecorded()
+    {
+        await using TestHost host = await TestHost.CreateAsync();
+        PurchaseOrder order = await host.AddOrderAsync();
+        Guid line = order.Lines.Single().Id.Value;
+        host.ReceiptsReturn(Result<GoodsReceiptId>.Success(GoodsReceiptId.New()));
+        SyncPushEvent first = Count(host, 1, new(order.Id.Value, [Line(line, 4m)], [], false));
+        (await PushAsync(host, first)).Outcome.Should().Be("Accepted");
+
+        SyncPushEventResult result = await PushAsync(host,
+            Count(host, 2, new(order.Id.Value, [Line(line, 4m)], [], false, ReplacesEventId: first.EventId)));
+
+        result.Outcome.Should().Be("Conflict");
+        result.ErrorCode.Should().Be("sync.count_already_recorded");
+        await host.Dispatcher.Received(1).SendAsync<GoodsReceiptId>(
+            Arg.Any<CreateGoodsReceiptCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FailureActions_AreSaved_AndSoIsTheDevicesLastSync()
+    {
+        await using TestHost host = await TestHost.CreateAsync();
+        PurchaseOrder order = await host.AddOrderAsync();
+        host.ReceiptsReturn(Result<GoodsReceiptId>.Failure(PurchasingErrors.ReceiptExpiryRequired(1)));
+        await PushAsync(host, Count(host, 1, new(order.Id.Value, [Line(order.Lines.Single().Id.Value, 4m)], [], false)));
+        Guid failure = (await host.Failures.ListAsync(10, CancellationToken.None)).Single().Id;
+
+        await host.Failures.RetryAsync(failure, CancellationToken.None);
+        (await host.Failures.ListAsync(10, CancellationToken.None)).Single().Status.Should().Be("RetryScheduled");
+        await host.Failures.DismissAsync(failure, "Counted again.", CancellationToken.None);
+        (await host.Failures.ListAsync(10, CancellationToken.None)).Should().BeEmpty();
+
+        await using PosDbContext saved = host.CreateContext();
+        (await saved.Devices.SingleAsync()).LastSyncAtUtc.Should().Be(host.Now);
+    }
+
+    private static PwaReceivingLine Line(Guid id, decimal received)
+        => new(id, received, 0m, 0m, 0m, 10m, null, null, null);
+
+    private static SyncPushEvent Count(TestHost host, long sequence, PwaReceivingSyncPayload payload)
+        => host.Event(sequence, System.Text.Json.JsonSerializer.Serialize(payload), "PwaReceivingCount");
+
+    private static async Task<SyncPushEventResult> PushAsync(TestHost host, SyncPushEvent item)
+        => (await host.Service.PushAsync(
+            new SyncPushRequest(host.Device.Id.Value, host.Now, 1, [item]), CancellationToken.None)).Results.Single();
 
     private sealed class TestHost : IAsyncDisposable
     {
@@ -724,6 +833,8 @@ public sealed class SyncPushServiceTests
             await connection.OpenAsync();
             DbContextOptions<PosDbContext> options = new DbContextOptionsBuilder<PosDbContext>()
                 .UseSqlite(connection)
+                // As the server registers it: nothing read is written back unless asked for.
+                .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
                 .Options;
 
             UserId user = UserId.New();
@@ -740,6 +851,27 @@ public sealed class SyncPushServiceTests
         }
 
         public PosDbContext CreateContext() => new(options);
+
+        /// <summary>Stores an order for this location. Its supplier and product are not needed here.</summary>
+        public async Task<PurchaseOrder> AddOrderAsync()
+        {
+            PurchaseOrder order = PurchaseOrder.Create(SupplierId.New(), Location,
+                [new PurchaseOrderLineSpec(ProductId.New(), UnitOfMeasureId.New(), 10m, 10m)], User, Now, "PHP", null).Value;
+            await using PosDbContext context = CreateContext();
+            await context.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");
+            context.PurchaseOrders.Add(order);
+            await context.SaveChangesAsync();
+            await context.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON");
+            return order;
+        }
+
+        public void ReceiptsReturn(Result<GoodsReceiptId> result)
+            => Dispatcher.SendAsync<GoodsReceiptId>(Arg.Any<CreateGoodsReceiptCommand>(), Arg.Any<CancellationToken>())
+                .Returns(result);
+
+        public void QuarantineReturns(Result<QuarantineIncidentId> result)
+            => Dispatcher.SendAsync<QuarantineIncidentId>(Arg.Any<CreateQuarantineIncidentCommand>(), Arg.Any<CancellationToken>())
+                .Returns(result);
 
         public SyncPushEvent Event(long sequence, string payload, string eventType = "FutureEvent")
             => new(

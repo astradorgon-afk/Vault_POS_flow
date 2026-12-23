@@ -493,7 +493,9 @@ export async function loadWorking(kind) {
     return sealed ? open(sealed) : null;
 }
 
-export async function queue(eventType, payload, label) {
+/// Queues work. When it corrects a refused operation, that one is retired in the
+/// same write, so it can never be corrected or counted as waiting twice.
+export async function queue(eventType, payload, label, replacesEventId = null) {
     if (!active) throw new Error('Unlock the local workspace first.');
     const eventId = crypto.randomUUID();
     const sealed = await seal(payload);
@@ -507,6 +509,11 @@ export async function queue(eventType, payload, label) {
     tx.objectStore('outbox').put({ eventId, sequence, scope: active.scope,
         eventType, label, status: 'Saved on device', occurredAtUtc: now,
         updatedAtUtc: now, message: null });
+    if (replacesEventId) {
+        const replaced = await req(tx.objectStore('outbox').get(replacesEventId));
+        if (replaced?.scope === active.scope) tx.objectStore('outbox').put({ ...replaced,
+            status: 'Replaced', message: 'Corrected and sent again.', updatedAtUtc: now });
+    }
     try { await completed(tx); }
     catch (error) {
         if (error?.name === 'QuotaExceededError')
@@ -560,7 +567,7 @@ async function pruneConfirmed(scope) {
     const db = await database();
     const all = await req(db.transaction('outbox').objectStore('outbox').index('scope').getAll(scope));
     const cutoff = Date.now() - confirmedRetention;
-    const stale = all.filter(item => item.status === 'Confirmed' &&
+    const stale = all.filter(item => ['Confirmed', 'Replaced'].includes(item.status) &&
         Date.parse(item.updatedAtUtc ?? item.occurredAtUtc) < cutoff);
     if (stale.length === 0) return;
     const tx = db.transaction(['outbox', 'data'], 'readwrite');
@@ -592,6 +599,7 @@ async function runSynchronize() {
         .sort((a, b) => a.sequence - b.sequence);
     let sent = 0;
     let halt = false;
+    let snapshot = null;
     for (let start = 0; start < pending.length && !halt; start += pushBatchSize) {
         const batch = [];
         for (const item of pending.slice(start, start + pushBatchSize)) {
@@ -640,14 +648,15 @@ async function runSynchronize() {
             await setMeta(`${scope}:cursor`, cursor);
             if ((result.changes?.length ?? 0) < 500) break;
         }
-        if (changed || sent > 0) await download();
+        if (changed || sent > 0) snapshot = await download();
     } catch (error) {
-        if (error.status === 410) await download();
+        if (error.status === 410) snapshot = await download();
         // Pending events are still intact when a feed refresh cannot finish.
     }
     try { await pruneConfirmed(scope); }
     catch { /* Reclaiming space is never worth failing a sync over. */ }
-    return { sent, operations: await operations() };
+    // The fresh copy goes back to the screen, or a delivery just sent would still look due.
+    return { sent, operations: await operations(), snapshot };
 }
 
 export async function readiness() {

@@ -552,6 +552,8 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
 
         (HttpStatusCode _, JsonElement afterFirst) = await GetOrderAsync(client, receiver, orderId);
         afterFirst.GetProperty("status").GetString().Should().Be("PartiallyReceived");
+        afterFirst.GetProperty("lines").EnumerateArray().Single()
+            .GetProperty("receivedQuantity").GetDecimal().Should().Be(6m);
 
         // The second line expects only the remaining four.
         using HttpResponseMessage second = await PostAsJsonAsync(
