@@ -118,7 +118,11 @@ public sealed record InventoryCountLineView(
     decimal UnitCost,
     decimal? VarianceValue,
     bool IsRepeatVariance,
-    DateTimeOffset? CountedAtUtc);
+    DateTimeOffset? CountedAtUtc)
+{
+    /// <summary>Gets the lot number printed on the pack.</summary>
+    public string? LotNumber { get; init; }
+}
 
 /// <summary>A variance found by a posted count.</summary>
 public sealed record CountVarianceRow(

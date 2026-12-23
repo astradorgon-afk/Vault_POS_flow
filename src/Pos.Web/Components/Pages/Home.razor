@@ -277,7 +277,7 @@ else
             </div>
             @foreach (PosSyncFailure failure in syncFailures.Take(3))
             {
-                <div class="sync-preview"><strong>@(string.IsNullOrWhiteSpace(failure.ErrorMessage) ? failure.ErrorCode : failure.ErrorMessage)</strong><span>@failure.Status</span></div>
+                <div class="sync-preview"><strong>@DisplayText.SyncProblem(failure.ErrorCode, failure.ErrorMessage)</strong><span>@DisplayText.SyncStatus(failure.Status)</span></div>
             }
         </section>
     }

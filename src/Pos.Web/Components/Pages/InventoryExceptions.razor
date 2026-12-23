@@ -57,7 +57,7 @@
                     @foreach (PosNegativeStockAttemptSummaryRow row in summaryRows)
                     {
                         <tr @key="@((row.LocationId, row.ProductId))">
-                            <td data-label="Location">@(row.LocationCode ?? ShortId(row.LocationId))</td>
+                            <td data-label="Location">@(row.LocationCode ?? "Unknown location")</td>
                             <td class="rt-primary">
                                 <div class="product-name">@(row.ProductName ?? "—")</div>
                                 @if (row.Sku is { Length: > 0 } sku)
@@ -92,7 +92,7 @@
                     {
                         <tr @key="attempt.Id">
                             <td class="sheet-muted" data-label="When">@attempt.AttemptedAtUtc.InStoreTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture)</td>
-                            <td data-label="Location">@(attempt.LocationCode ?? ShortId(attempt.LocationId))</td>
+                            <td data-label="Location">@(attempt.LocationCode ?? "Unknown location")</td>
                             <td class="rt-primary">
                                 <div class="product-name">@(attempt.ProductName ?? "—")</div>
                                 @if (attempt.Sku is { Length: > 0 } sku)
@@ -182,8 +182,6 @@
             loading = false;
         }
     }
-
-    private static string ShortId(Guid value) => value.ToString("D", CultureInfo.InvariantCulture)[..8];
 
     private static string SplitWords(string value)
     {

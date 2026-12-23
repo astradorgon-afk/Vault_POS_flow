@@ -28,7 +28,7 @@
     <section class="pos-blocked" role="alert">
         <span>Access required</span>
         <h2>This account cannot view transfers.</h2>
-        <p>Ask an administrator for the <code>transfer.view</code> permission.</p>
+        <p>Ask an administrator for access.</p>
     </section>
 }
 else
@@ -87,10 +87,10 @@ else
                 </label>
             </div>
             <details class="tr-more" open="@(preApprovalTokenId.Length > 0)">
-                <summary>Pre-approval token</summary>
+                <summary>Pre-approval code</summary>
                 <label class="location-picker">
-                    <span class="sr-only">Pre-approval token</span>
-                    <input type="text" placeholder="Optional token id"
+                    <span class="sr-only">Pre-approval code</span>
+                    <input type="text" placeholder="Optional"
                            value="@preApprovalTokenId"
                            @onchange="OnTokenChangedAsync" />
                 </label>
@@ -619,7 +619,7 @@ else
     private string LocationLabel(Guid locationId)
     {
         PosLocation? location = locations.FirstOrDefault(l => l.Id == locationId);
-        return location?.Code ?? locationId.ToString("D", CultureInfo.InvariantCulture)[..8];
+        return location?.Code ?? "Another location";
     }
 
 

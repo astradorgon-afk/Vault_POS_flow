@@ -32,7 +32,7 @@
     <section class="pos-blocked" role="alert">
         <span>Access required</span>
         <h2>This account cannot view transfers.</h2>
-        <p>Ask an administrator for the <code>transfer.view</code> permission.</p>
+        <p>Ask an administrator for access.</p>
     </section>
 }
 else if (loading)
@@ -273,7 +273,7 @@ else
                         <article class="cs-row @(scanned.ContainsKey(row.LineNo) ? "is-hit" : null)" @key="(row.LineNo, row.BatchId)" aria-label="@row.ProductName">
                             <div class="cs-product">
                                 <div class="cs-name">@row.ProductName</div>
-                                <div class="cs-sku">@(row.BatchId is null ? "any lot" : $"lot {row.BatchId.Value.ToString("D", CultureInfo.InvariantCulture)[..8]}")</div>
+                                <div class="cs-sku">@(row.LotNumber is null ? "any lot" : $"lot {row.LotNumber}")</div>
                                 @if (row.Received + row.Damaged > row.Remaining)
                                 {
                                     <div class="cs-flag is-warn">More than was sent — raises a discrepancy</div>
@@ -484,7 +484,8 @@ else
         string ProductName,
         decimal Remaining,
         decimal Received,
-        decimal Damaged);
+        decimal Damaged,
+        string? LotNumber);
 
     /// <summary>One milestone on the activity timeline; State is done, current or future.</summary>
     private sealed record TimelineEvent(string Title, string Subtitle, string State);
@@ -883,7 +884,8 @@ else
                     line.ProductName ?? $"Line {line.LineNo}",
                     Trim(remaining),
                     Trim(remaining),
-                    0m));
+                    0m,
+                    allocation.LotNumber));
             }
         }
     }
@@ -1389,7 +1391,7 @@ else
         }
 
         PosLocation? location = locations.FirstOrDefault(l => l.Id == id);
-        return location?.Code ?? id.ToString("D", CultureInfo.InvariantCulture)[..8];
+        return location?.Code ?? "Another location";
     }
 
     private string LocationCode(Guid? locationId)
@@ -1399,7 +1401,7 @@ else
             return "—";
         }
 
-        return locations.FirstOrDefault(l => l.Id == id)?.Code ?? id.ToString("D", CultureInfo.InvariantCulture)[..8];
+        return locations.FirstOrDefault(l => l.Id == id)?.Code ?? "Another location";
     }
 
     private string LocationName(Guid? locationId)

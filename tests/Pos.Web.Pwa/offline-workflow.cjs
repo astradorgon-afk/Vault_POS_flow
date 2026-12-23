@@ -161,7 +161,7 @@ async function expectAvailable(page, quantity) {
     await page.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
     await page.getByRole('button', { name: 'Open workspace' }).click();
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: /Pending work/ }).click();
-    await page.getByText('No local operations yet.').waitFor();
+    await page.getByText('No work saved on this device yet.').waitFor();
     await page.getByRole('button', { name: 'Lock workspace' }).click();
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('correct horse battery staple');

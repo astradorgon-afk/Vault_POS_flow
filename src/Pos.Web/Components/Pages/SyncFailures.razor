@@ -1,6 +1,7 @@
 @page "/sync/failures"
 @attribute [Authorize(Policy = "sync.manage")]
 @rendermode InteractiveServer
+@using System.Globalization
 @using Pos.Web.Services
 @inject VaultFlowApiClient Api
 @inject UserSession Session
@@ -13,11 +14,11 @@
 
 @if (!CanManageSync)
 {
-    <section class="sync-blocked" role="alert"><span>Access required</span><h2>This account cannot manage synchronization.</h2><p>Ask an administrator for <code>sync.manage</code>.</p></section>
+    <section class="sync-blocked" role="alert"><span>Access required</span><h2>This account cannot manage sync failures.</h2><p>Ask an administrator for access.</p></section>
 }
 else if (loading)
 {
-    <section class="sync-empty">Reading the synchronization queue…</section>
+    <section class="sync-empty">Loading…</section>
 }
 else
 {
@@ -31,19 +32,23 @@ else
     }
     else
     {
-        <section class="sync-list" aria-label="Open synchronization failures">
+        <section class="sync-list" aria-label="Open sync failures">
             @foreach (PosSyncFailure failure in failures)
             {
                 <article class="sync-card">
-                    <header><div><span>@failure.ErrorCode</span><h2>@failure.ErrorMessage</h2></div><strong>@failure.Status</strong></header>
-                    <dl><div><dt>Event</dt><dd>@failure.EventId</dd></div><div><dt>Device</dt><dd>@failure.DeviceId</dd></div><div><dt>Attempts</dt><dd>@failure.AttemptCount</dd></div></dl>
+                    <header><div><span>@(failure.DeviceName ?? "Unknown device")</span><h2>@DisplayText.SyncProblem(failure.ErrorCode, failure.ErrorMessage)</h2></div><strong>@DisplayText.SyncStatus(failure.Status)</strong></header>
+                    <p class="sync-tries">@TriesText(failure)</p>
+                    <details class="sync-support">
+                        <summary>For support</summary>
+                        <dl><div><dt>Problem code</dt><dd>@failure.ErrorCode</dd></div><div><dt>Work ID</dt><dd>@failure.EventId</dd></div><div><dt>Device ID</dt><dd>@failure.DeviceId</dd></div></dl>
+                    </details>
                     @if (dismissId == failure.Id)
                     {
-                        <div class="sync-dismiss"><label for="dismiss-note">Dismissal note<textarea id="dismiss-note" maxlength="1000" @bind="dismissNote" placeholder="Record the operator decision"></textarea></label><div><button type="button" class="sync-button secondary" @onclick="CancelDismiss">Cancel</button><button type="button" class="sync-button danger" @onclick="() => DismissAsync(failure.Id)" disabled="@busy">Confirm dismissal</button></div></div>
+                        <div class="sync-dismiss"><label for="dismiss-note">Why is this safe to close?<textarea id="dismiss-note" maxlength="1000" @bind="dismissNote" placeholder="For example: entered again by hand"></textarea></label><div><button type="button" class="sync-button secondary" @onclick="CancelDismiss">Cancel</button><button type="button" class="sync-button danger" @onclick="() => DismissAsync(failure.Id)" disabled="@busy">Close it</button></div></div>
                     }
                     else
                     {
-                        <footer><small>Created @failure.CreatedAtUtc.InStoreTime().ToString("g")</small><div><button type="button" class="sync-button secondary" @onclick="() => RetryAsync(failure.Id)" disabled="@busy">Schedule retry</button><button type="button" class="sync-button danger" @onclick="() => BeginDismiss(failure.Id)">Dismiss</button></div></footer>
+                        <footer><small>Since @failure.CreatedAtUtc.InStoreTime().ToString("MMM d, h:mm tt", CultureInfo.InvariantCulture)</small><div><button type="button" class="sync-button secondary" @onclick="() => RetryAsync(failure.Id)" disabled="@busy">Try again</button><button type="button" class="sync-button danger" @onclick="() => BeginDismiss(failure.Id)">Close without sending</button></div></footer>
                     }
                 </article>
             }
@@ -72,6 +77,13 @@ else
         await LoadAsync();
     }
 
+    private static string TriesText(PosSyncFailure failure) => failure.AttemptCount switch
+    {
+        0 => "Not tried again yet",
+        1 => "Tried again once",
+        int tries => FormattableString.Invariant($"Tried again {tries} times"),
+    };
+
     private async Task LoadAsync()
     {
         loading = true;
@@ -84,7 +96,7 @@ else
         }
         else
         {
-            message = result.Error ?? "The synchronization queue could not be loaded.";
+            message = result.Error ?? "Sync failures could not be loaded.";
         }
 
         loading = false;
@@ -94,7 +106,7 @@ else
     {
         busy = true;
         ApiResult<PosSyncFailure> result = await Api.RetrySyncFailureAsync(failureId, CancellationToken.None);
-        message = result.IsSuccess ? "Retry scheduled." : result.Error;
+        message = result.IsSuccess ? "It will be tried again shortly." : result.Error;
         await LoadAsync();
         busy = false;
     }
@@ -116,13 +128,13 @@ else
     {
         if (string.IsNullOrWhiteSpace(dismissNote))
         {
-            message = "A dismissal note is required.";
+            message = "Say why this is safe to close.";
             return;
         }
 
         busy = true;
         ApiResult<PosSyncFailure> result = await Api.DismissSyncFailureAsync(failureId, dismissNote.Trim(), CancellationToken.None);
-        message = result.IsSuccess ? "Failure dismissed." : result.Error;
+        message = result.IsSuccess ? "Closed." : result.Error;
         CancelDismiss();
         await LoadAsync();
         busy = false;

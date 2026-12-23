@@ -228,7 +228,11 @@ public sealed record TransferAllocationView(
     Guid? BatchId,
     decimal PickedQuantity,
     decimal ReceivedQuantity,
-    decimal DamagedQuantity);
+    decimal DamagedQuantity)
+{
+    /// <summary>Gets the lot number printed on the pack.</summary>
+    public string? LotNumber { get; init; }
+}
 
 /// <summary>Transfer order endpoints.</summary>
 public static class TransferEndpoints
@@ -835,6 +839,13 @@ public static class TransferEndpoints
             .ToDictionaryAsync(p => p.Id.Value, p => p.Name, cancellationToken)
             .ConfigureAwait(false);
 
+        BatchId[] lotIds = [.. allocations.Select(a => a.BatchId).OfType<BatchId>().Distinct()];
+        Dictionary<BatchId, string> lotNumbers = await context.Batches
+            .AsNoTracking()
+            .Where(b => lotIds.Contains(b.Id))
+            .ToDictionaryAsync(b => b.Id, b => b.LotNumber, cancellationToken)
+            .ConfigureAwait(false);
+
         List<TransferLineView> lines = [];
 
         foreach (TransferLine line in transfer.Lines.OrderBy(l => l.LineNo))
@@ -863,7 +874,10 @@ public static class TransferEndpoints
                         a.BatchId?.Value,
                         a.Quantity,
                         a.ReceivedQuantity,
-                        a.DamagedQuantity))
+                        a.DamagedQuantity)
+                    {
+                        LotNumber = a.BatchId is { } lotId ? lotNumbers.GetValueOrDefault(lotId) : null,
+                    })
                     .ToList()));
         }
 

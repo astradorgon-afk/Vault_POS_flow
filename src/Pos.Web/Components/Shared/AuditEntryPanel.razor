@@ -11,7 +11,6 @@
         <div>
             <span class="eyebrow">Activity detail</span>
             <h2 id="audit-drawer-title">@AuditLogView.ActionLabel(Entry.Action)</h2>
-            <small class="audit-code">@Entry.Action</small>
         </div>
         <div class="audit-drawer-actions">
             <button type="button" class="audit-drawer-print" @onclick="PrintAsync" title="Print this record">Print</button>
@@ -54,7 +53,6 @@
                 <dd>
                     <strong>@AuditLogView.RecordLabel(Entry.EntityType)</strong>
                     @if (!string.IsNullOrWhiteSpace(Entry.RecordSummary)) { <span>@Entry.RecordSummary</span> }
-                    @if (Entry.EntityId is not null) { <code class="audit-copyable">@AuditLogView.FullId(Entry.EntityId)</code> }
                 </dd>
             </div>
             @if (!string.IsNullOrWhiteSpace(Entry.Reason))
@@ -63,7 +61,7 @@
             }
             @if (Entry.ReferenceDocumentType is not null)
             {
-                <div><dt>Reference</dt><dd><strong>@Entry.ReferenceDocumentType</strong><code class="audit-copyable">@AuditLogView.FullId(Entry.ReferenceDocumentId)</code></dd></div>
+                <div><dt>Reference</dt><dd><strong>@AuditLogView.RecordLabel(Entry.ReferenceDocumentType)</strong></dd></div>
             }
         </dl>
 
@@ -113,7 +111,7 @@
         @if (!string.IsNullOrWhiteSpace(Entry.NewValueJson))
         {
             <details class="audit-block audit-payload" open="@(Transfer is null)">
-                <summary>@(Transfer is null ? "Values after this change" : "Raw recorded payload")</summary>
+                <summary>@(Transfer is null ? "Values after this change" : "Everything recorded")</summary>
                 <pre class="audit-json">@AuditLogView.PrettyJson(Entry.NewValueJson)</pre>
             </details>
         }
@@ -121,6 +119,9 @@
         <section class="audit-block audit-trace">
             <h3>For support</h3>
             <dl class="audit-facts">
+                <div><dt>Action</dt><dd><code class="audit-copyable">@Entry.Action</code></dd></div>
+                @if (Entry.EntityId is not null) { <div><dt>Record</dt><dd><code class="audit-copyable">@AuditLogView.FullId(Entry.EntityId)</code></dd></div> }
+                @if (Entry.ReferenceDocumentId is not null) { <div><dt>Reference</dt><dd><code class="audit-copyable">@AuditLogView.FullId(Entry.ReferenceDocumentId)</code></dd></div> }
                 <div><dt>Entry</dt><dd><code class="audit-copyable">@AuditLogView.FullId(Entry.Id)</code></dd></div>
                 @if (Entry.CorrelationId != Guid.Empty)
                 {
@@ -250,7 +251,7 @@
 
         if (Entry.ReferenceDocumentType is not null)
         {
-            AppendFact(html, "Reference", Encode(Entry.ReferenceDocumentType)
+            AppendFact(html, "Reference", Encode(AuditLogView.RecordLabel(Entry.ReferenceDocumentType))
                 + "<br><code class=\"id\">" + Encode(AuditLogView.FullId(Entry.ReferenceDocumentId)) + "</code>", null);
         }
 

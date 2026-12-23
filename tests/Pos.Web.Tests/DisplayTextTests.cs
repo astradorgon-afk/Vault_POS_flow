@@ -20,4 +20,26 @@ public sealed class DisplayTextTests
     [InlineData("")]
     public void OtherNumbers_AreLeftAlone(string text)
         => DisplayText.TidyQuantities(text).Should().Be(text);
+
+    [Theory]
+    [InlineData("MainInventoryManager", "Main Inventory Manager")]
+    [InlineData("Owner", "Owner")]
+    [InlineData(null, "")]
+    public void StoredNames_ReadAsWords(string? stored, string shown)
+        => DisplayText.Words(stored).Should().Be(shown);
+
+    [Theory]
+    [InlineData("Pending", "Needs review")]
+    [InlineData("RetryScheduled", "Will try again")]
+    [InlineData("SomethingNew", "Something New")]
+    public void SyncStatus_SaysWhatHappensNext(string stored, string shown)
+        => DisplayText.SyncStatus(stored).Should().Be(shown);
+
+    [Theory]
+    [InlineData("sync.sequence_gap_timeout", "The missing device sequence did not arrive before the gap timeout.", "Earlier work from this device never arrived.")]
+    [InlineData("purchasing.receipt_expires_on_required", "Paracetamol needs an expiry date.", "Paracetamol needs an expiry date.")]
+    [InlineData("inventory.insufficient", "Only 4.0000 left.", "Only 4 left.")]
+    [InlineData("anything", "", "The server could not accept this work.")]
+    public void SyncProblem_NeverShowsACode(string code, string message, string shown)
+        => DisplayText.SyncProblem(code, message).Should().Be(shown);
 }

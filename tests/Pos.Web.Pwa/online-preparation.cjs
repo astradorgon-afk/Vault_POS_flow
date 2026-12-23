@@ -13,7 +13,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await page.goto(origin + '/login');
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
     await page.waitForTimeout(1000);
-    if (await page.getByLabel('Installation enrollment code').count())
+    if (await page.getByLabel('Setup code').count())
       throw new Error('Enrollment code appeared before a successful login.');
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('account-password');
@@ -22,9 +22,9 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await setup.waitFor();
     await setup.getByRole('heading', { name: 'Set up offline access' }).waitFor();
     await setup.getByText('You can use your online workspace now.', { exact: false }).waitFor();
-    await setup.getByRole('button', { name: 'Continue online without enrolling' }).waitFor();
-    await setup.getByLabel('Installation enrollment code').fill('pilot-enrolment');
-    await setup.getByRole('button', { name: 'Enroll and prepare offline access' }).click();
+    await setup.getByRole('button', { name: 'Continue online without setup' }).waitFor();
+    await setup.getByLabel('Setup code').fill('pilot-enrolment');
+    await setup.getByRole('button', { name: 'Set up this device' }).click();
     await page.waitForURL(origin + '/', { timeout: 60000 });
     const banner = page.locator('.offline-ready-banner');
     await banner.waitFor({ timeout: 60000 });
@@ -65,7 +65,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await page.goto(origin + '/login');
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
     await page.waitForTimeout(1000);
-    if (await page.getByLabel('Installation enrollment code').count())
+    if (await page.getByLabel('Setup code').count())
       throw new Error('Enrollment was requested again for an enrolled installation.');
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('account-password');
@@ -76,7 +76,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     } catch (error) {
       throw new Error(`${error.message}; page=${(await page.locator('body').innerText()).slice(-900)}; requests=${failedRequests.join('; ')}`);
     }
-    if (await page.getByLabel('Installation enrollment code').count())
+    if (await page.getByLabel('Setup code').count())
       throw new Error('Previously enrolled device was asked for a second enrollment code.');
     await secondBanner.getByRole('button', { name: 'Dismiss offline notice' }).click();
     if (errors.length) throw new Error(errors.join('; '));
@@ -99,7 +99,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     if (overlayPosition.position !== 'fixed' || !overlayPosition.coversViewport)
       throw new Error(`Offline prompt fell below the login form without the shared stylesheet: ${JSON.stringify(overlayPosition)}`);
     await onlineOnly.getByRole('dialog', { name: 'Set up offline access' })
-      .getByRole('button', { name: 'Continue online without enrolling' }).click();
+      .getByRole('button', { name: 'Continue online without setup' }).click();
     await onlineOnly.waitForURL(origin + '/');
     // Declining is remembered: the next sign-in goes straight to the workspace.
     await onlineOnly.getByRole('button', { name: 'Sign out' }).click();

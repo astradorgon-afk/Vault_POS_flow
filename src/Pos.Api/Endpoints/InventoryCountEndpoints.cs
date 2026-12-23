@@ -110,6 +110,13 @@ public static class InventoryCountEndpoints
                 Result<InventoryCountDetail>.Failure(InventoryControlErrors.OutsideScope), currentUser.CorrelationId.Value);
         }
 
+        BatchId[] lotIds = [.. count.Lines.Select(l => l.BatchId).OfType<BatchId>().Distinct()];
+        Dictionary<BatchId, string> lotNumbers = await context.Batches
+            .AsNoTracking()
+            .Where(b => lotIds.Contains(b.Id))
+            .ToDictionaryAsync(b => b.Id, b => b.LotNumber, cancellationToken)
+            .ConfigureAwait(false);
+
         return TypedResults.Ok(new InventoryCountDetail(
             Summary(count),
             count.Note,
@@ -121,7 +128,10 @@ public static class InventoryCountEndpoints
             count.CancellationReason,
             [.. count.Lines.OrderBy(l => l.LineNo).Select(l => new InventoryCountLineView(
                 l.LineNo, l.ProductId.Value, l.BatchId?.Value, l.SystemQuantity, l.PhysicalQuantity, l.Variance,
-                l.UnitCost, l.VarianceValue, l.IsRepeatVariance, l.CountedAtUtc))]));
+                l.UnitCost, l.VarianceValue, l.IsRepeatVariance, l.CountedAtUtc)
+            {
+                LotNumber = l.BatchId is { } lotId ? lotNumbers.GetValueOrDefault(lotId) : null,
+            })]));
     }
 
     private static async Task<IResult> VariancesAsync(

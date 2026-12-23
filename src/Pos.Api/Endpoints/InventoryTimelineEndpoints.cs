@@ -1,6 +1,9 @@
 using Pos.Api.Authorization;
+using Pos.Application.Common.Abstractions;
 using Pos.Application.Identity;
+using Pos.Domain.Common;
 using Pos.Domain.Inventory;
+using Pos.Infrastructure.Identity;
 using Pos.Infrastructure.Inventory;
 
 namespace Pos.Api.Endpoints;
@@ -24,6 +27,8 @@ public static class InventoryTimelineEndpoints
         string documentType,
         Guid documentId,
         InventoryTimelineService timeline,
+        DatabasePermissionEvaluator evaluator,
+        ICurrentUser currentUser,
         CancellationToken cancellationToken)
     {
         if (!Enum.TryParse(documentType, ignoreCase: true, out ReferenceDocumentType parsed))
@@ -31,8 +36,13 @@ public static class InventoryTimelineEndpoints
             return TypedResults.BadRequest(new { errorCode = "inventory.document_type_invalid" });
         }
 
+        // Confined to the caller's locations unless they act business-wide.
+        UserAuthorization authorization = await evaluator
+            .GetAuthorizationAsync(currentUser.UserId ?? UserId.Empty, cancellationToken)
+            .ConfigureAwait(false);
+
         InventoryTimeline? result = await timeline
-            .GetAsync(parsed, documentId, cancellationToken)
+            .GetAsync(parsed, documentId, authorization.HasAllLocations ? null : [.. authorization.Locations], cancellationToken)
             .ConfigureAwait(false);
 
         return result is null

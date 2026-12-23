@@ -31,8 +31,8 @@ public static class AuditLogView
         ["auth.lockout"] = "Was locked out after repeated failures",
         ["auth.logout"] = "Signed out",
         ["auth.token.refreshed"] = "Renewed their session",
-        ["auth.token.reuse_detected"] = "Presented an already-used sign-in token",
-        ["auth.token.revoked"] = "Revoked sign-in tokens",
+        ["auth.token.reuse_detected"] = "Tried to reuse an old sign-in",
+        ["auth.token.revoked"] = "Ended sign-ins",
         ["auth.password.changed"] = "Changed a password",
         ["auth.pin.changed"] = "Changed a cashier PIN",
         ["auth.permission.denied"] = "Was refused for lack of permission",
@@ -50,13 +50,13 @@ public static class AuditLogView
         ["settings.changed"] = "Changed a setting",
 
         ["device.locations.changed"] = "Changed a device's locations",
-        ["device.enrolment_code.issued"] = "Issued a device enrolment code",
-        ["device.enrolled"] = "Enrolled a device",
+        ["device.enrolment_code.issued"] = "Issued a device setup code",
+        ["device.enrolled"] = "Set up a device",
         ["device.suspended"] = "Suspended a device",
         ["device.reactivated"] = "Reactivated a device",
         ["device.revoked"] = "Revoked a device",
         ["device.clock_skew"] = "Reported a clock out of step",
-        ["device.pwa_employee.provisioned"] = "Prepared an offline employee snapshot",
+        ["device.pwa_employee.provisioned"] = "Prepared offline access for an employee",
 
         ["product.created"] = "Added a product",
         ["product.updated"] = "Edited a product",
@@ -67,7 +67,7 @@ public static class AuditLogView
         ["product.cost.changed"] = "Changed a purchase cost",
 
         ["inventory.movement.posted"] = "Posted a stock movement",
-        ["inventory.negative_stock.attempted"] = "Attempted a posting that would go negative",
+        ["inventory.negative_stock.attempted"] = "Tried to take more stock than there was",
         ["inventory.adjustment.created"] = "Requested a stock adjustment",
         ["inventory.adjustment.approved"] = "Approved a stock adjustment",
         ["inventory.adjustment.rejected"] = "Rejected a stock adjustment",
@@ -79,7 +79,7 @@ public static class AuditLogView
         ["inventory.count.cancelled"] = "Cancelled a stock count",
         ["inventory.count.repeat_variance"] = "Flagged a repeat count variance",
         ["inventory.balances.rebuilt"] = "Rebuilt stock balances",
-        ["inventory.integrity.drift"] = "Found stock balances adrift",
+        ["inventory.integrity.drift"] = "Found stock balances that did not add up",
 
         ["purchase.order.created"] = "Drafted a purchase order",
         ["purchase.order.submitted"] = "Sent a purchase order for approval",
@@ -142,10 +142,10 @@ public static class AuditLogView
         ["shift.force_closed"] = "Force-closed an overrunning shift",
         ["cashdrawer.opened"] = "Opened the cash drawer",
 
-        ["sync.event.rejected"] = "Uploaded an event that was rejected",
-        ["sync.event.conflict"] = "Uploaded an event that conflicted",
-        ["sync.idempotency.reuse"] = "Reused an event identifier",
-        ["sync.event.requires_review"] = "Uploaded an event that needs review",
+        ["sync.event.rejected"] = "Sent offline work that was rejected",
+        ["sync.event.conflict"] = "Sent offline work that clashed with newer changes",
+        ["sync.idempotency.reuse"] = "Sent the same offline work twice",
+        ["sync.event.requires_review"] = "Sent offline work that needs review",
     };
 
     /// <summary>What an entry records, in plain words: "auth.login.succeeded" → "Signed in".</summary>
@@ -158,8 +158,8 @@ public static class AuditLogView
         null or "" => "—",
         "AppUser" => "User account",
         "AppRole" => "Role",
-        "RefreshToken" => "Sign-in token",
-        "NegativeStockAttempt" => "Blocked posting",
+        "RefreshToken" => "Sign-in",
+        "NegativeStockAttempt" => "Refused stock change",
         "TransferOrder" or "Transfer" => "Transfer",
         "PurchaseOrder" => "Purchase order",
         "GoodsReceipt" => "Goods receipt",
@@ -169,7 +169,7 @@ public static class AuditLogView
 
     /// <summary>The authority someone held when they acted, or why none is shown.</summary>
     public static string RoleLabel(string? roleSnapshot)
-        => string.IsNullOrWhiteSpace(roleSnapshot) ? "No role recorded" : roleSnapshot;
+        => string.IsNullOrWhiteSpace(roleSnapshot) ? "No role recorded" : DisplayText.Words(roleSnapshot);
 
     /// <summary>
     /// One sentence saying who did what, for the top of the detail panel.
@@ -184,7 +184,7 @@ public static class AuditLogView
         string lowered = phrase.Length == 0 ? phrase : char.ToLowerInvariant(phrase[0]) + phrase[1..];
         string who = string.IsNullOrWhiteSpace(roleSnapshot)
             ? actorName
-            : FormattableString.Invariant($"{actorName} ({roleSnapshot})");
+            : FormattableString.Invariant($"{actorName} ({DisplayText.Words(roleSnapshot)})");
 
         return FormattableString.Invariant($"{who} {lowered}.");
     }

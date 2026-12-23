@@ -604,7 +604,7 @@ async function runSynchronize() {
         const batch = [];
         for (const item of pending.slice(start, start + pushBatchSize)) {
             const sealed = await req(db.transaction('data').objectStore('data').get(`${scope}:operation:${item.eventId}`));
-            if (!sealed) { await mark(item, 'Needs review', 'Local event payload is missing.'); continue; }
+            if (!sealed) { await mark(item, 'Needs review', 'The saved details are missing on this device.'); continue; }
             batch.push({ item, payload: await open(sealed) });
         }
         if (batch.length === 0) continue;

@@ -235,7 +235,7 @@ public sealed partial class InventoryCountDetail : IDisposable
         HashSet<Guid> wanted = [.. ids.Where(id => !productNames.ContainsKey(id))];
         foreach (Guid id in wanted)
         {
-            productNames[id] = (ShortId(id), "Product");
+            productNames[id] = (string.Empty, "Unknown product");
         }
 
         if (wanted.Count == 0)
@@ -725,14 +725,12 @@ public sealed partial class InventoryCountDetail : IDisposable
     private string ProductDisplayName(Guid productId)
         => productNames.TryGetValue(productId, out (string Sku, string Name) product)
             ? product.Name
-            : $"Product {ShortId(productId)}";
+            : "Unknown product";
 
     private string? ProductSku(Guid productId)
         => productNames.TryGetValue(productId, out (string Sku, string Name) product) && !string.IsNullOrWhiteSpace(product.Sku)
             ? product.Sku
             : null;
-
-    private static string ShortId(Guid value) => value.ToString("D", CultureInfo.InvariantCulture)[..8];
 
     private static string SplitWords(string value)
     {

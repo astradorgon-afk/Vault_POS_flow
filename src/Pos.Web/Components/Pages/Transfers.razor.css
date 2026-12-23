@@ -10,15 +10,15 @@
 .line-product-result { display:flex; align-items:center; justify-content:space-between; gap:10px; height:38px; padding:0 10px; border:0; border-radius:7px; background:transparent; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
 .line-product-result:hover, .line-product-result:focus-visible { background:var(--signal-soft); }
 .lpr-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
-.lpr-avail { flex:0 0 auto; color:var(--cyan, var(--muted)); font-size:.78rem; font-weight:700; white-space:nowrap; }
+.lpr-avail { flex:0 0 auto; color:var(--cyan, var(--muted)); font-size:.8rem; font-weight:700; white-space:nowrap; }
 .lpr-empty { padding:8px 10px; color:var(--muted); font-size:.82rem; }
 .line-product-picked { display:flex; align-items:center; gap:10px; height:42px; padding:0 6px 0 12px; border:1px solid var(--line); border-radius:9px; background:#0d1417; }
 .lpp-name { flex:1 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; color:var(--text); }
-.lpp-avail { flex:0 0 auto; color:var(--cyan, var(--muted)); font-size:.78rem; font-weight:700; white-space:nowrap; }
+.lpp-avail { flex:0 0 auto; color:var(--cyan, var(--muted)); font-size:.8rem; font-weight:700; white-space:nowrap; }
 .lpp-avail.lpp-unlisted { color:var(--muted); font-weight:600; }
-.lpp-change { flex:0 0 auto; height:32px; padding:0 12px; border:0; border-radius:7px; background:rgba(255,255,255,0.06); color:var(--text-2, var(--text)); font-weight:700; font-size:.78rem; cursor:pointer; }
+.lpp-change { flex:0 0 auto; height:32px; padding:0 12px; border:0; border-radius:7px; background:rgba(255,255,255,0.06); color:var(--text-2, var(--text)); font-weight:700; font-size:.8rem; cursor:pointer; }
 .lpp-change:hover { background:rgba(255,255,255,0.12); }
-.line-remove { width:36px; height:36px; border:0; border-radius:8px; background:transparent; color:#ee837a; font-weight:800; cursor:pointer; flex:0 0 auto; }
+.line-remove { width:36px; height:36px; border:0; border-radius:8px; background:transparent; color:#96534d; font-weight:800; cursor:pointer; flex:0 0 auto; }
 .line-remove:hover { background:rgba(238,131,122,0.12); }
 .search-action { min-width:130px; height:42px; border:0; border-radius:8px; background:var(--signal); color:#1d170d; font-weight:700; }
 .search-action:disabled { opacity:.5; }

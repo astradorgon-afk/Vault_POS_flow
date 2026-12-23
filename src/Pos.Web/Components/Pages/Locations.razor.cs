@@ -116,7 +116,7 @@ public partial class Locations
     {
         null => string.Empty,
         { IsActive: false } => "A closed location is read-only. Its record stays available.",
-        _ when Dirty && !CanSaveDetails => "A code, name and IANA timezone are needed before this can be saved.",
+        _ when Dirty && !CanSaveDetails => "A code, name and time zone are needed before this can be saved.",
         _ when Dirty => "You have changes that are not yet saved.",
         _ when DetailsReadOnly && SettingsReadOnly => "You can review this location's rules but not change them.",
         _ => "All changes saved.",
@@ -287,7 +287,7 @@ public partial class Locations
     {
         if (!CanManageLocations || !CanCreate)
         {
-            message = "Enter a code, name and IANA timezone.";
+            message = "Enter a code, name and time zone.";
             return;
         }
 

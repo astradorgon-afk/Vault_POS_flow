@@ -6,11 +6,11 @@
 .restock-tabs button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 15px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font: 800 .85rem 'Manrope', sans-serif; cursor: pointer; white-space: nowrap; }
 .restock-tabs button:hover { color: var(--forest); }
 .restock-tabs button.active { background: #fff; color: var(--forest); box-shadow: var(--shadow-card); }
-.restock-tab-badge { padding: 1px 7px; border-radius: 99px; background: #fff6dc; color: #8a5a16; font-size: .72rem; font-weight: 800; }
+.restock-tab-badge { padding: 1px 7px; border-radius: 99px; background: #fff6dc; color: #8a5a16; font-size: .8rem; font-weight: 800; }
 .restock-card { overflow: hidden; border: 1px solid var(--line); border-radius: 15px; background: #fff; box-shadow: var(--shadow-card); }
 .restock-card > header { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); background: #f7faf7; }
 .restock-card h2 { margin: 4px 0 0; font: 700 1.1rem 'Manrope', sans-serif; }
-.restock-card header p { max-width: 390px; margin: 0; color: var(--muted); font-size: .79rem; text-align: right; }
+.restock-card header p { max-width: 390px; margin: 0; color: var(--muted); font-size: .8rem; text-align: right; }
 .restock-steps { display: grid; gap: 26px; margin: 0; padding: 20px; list-style: none; }
 .restock-step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; }
 .restock-step-num { display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 30px; border: 1px solid var(--line-strong); border-radius: 99px; background: #f4f7f4; color: var(--muted); font-size: .8rem; font-weight: 800; }
@@ -18,10 +18,10 @@
 .restock-step-body { display: grid; gap: 14px; min-width: 0; }
 .restock-step-head { display: grid; gap: 3px; }
 .restock-step-head strong { font: 700 .95rem 'Manrope', sans-serif; }
-.restock-step-head small { color: var(--muted); font-size: .78rem; }
+.restock-step-head small { color: var(--muted); font-size: .8rem; }
 .restock-step-note { margin: 0; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 9px; color: var(--muted); font-size: .83rem; }
 .restock-step-note[role="alert"] { border: 1px solid #e5b3ae; background: #fdecea; color: #a63d35; }
-.restock-field { display: grid; min-width: 0; gap: 6px; color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.restock-field { display: grid; min-width: 0; gap: 6px; color: var(--muted); font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .restock-field > :is(input, select) { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: #fff; color: var(--ink); font-size: .87rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
 .restock-field:has(select) { max-width: 380px; }
 .restock-product-search { max-width: 700px; }
@@ -31,20 +31,20 @@
 .restock-results button:disabled { opacity: .5; cursor: default; }
 .restock-results button strong { flex: 1; font-size: .85rem; }
 .restock-results button small { color: var(--muted); }
-.restock-results button span { color: var(--forest); font-size: .77rem; font-weight: 800; white-space: nowrap; }
+.restock-results button span { color: var(--forest); font-size: .8rem; font-weight: 800; white-space: nowrap; }
 .restock-results p { margin: 0; padding: 11px; color: var(--muted); font-size: .82rem; }
 .restock-low-list { max-height: 330px; overflow-y: auto; }
 .restock-lines { display: grid; gap: 8px; }
 .restock-line { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #f8faf8; }
 .restock-line-name { display: grid; gap: 3px; flex: 1; min-width: 0; }
 .restock-line-name strong { font-size: .87rem; }
-.restock-line-name small { color: var(--muted); font-size: .75rem; }
+.restock-line-name small { color: var(--muted); font-size: .8rem; }
 .restock-qty { display: inline-flex; overflow: hidden; border: 1px solid var(--line-strong); border-radius: 9px; background: #fff; }
 .restock-qty button { width: 40px; min-height: 42px; border: 0; background: #f2f6f2; color: var(--forest); font-size: 1.05rem; font-weight: 800; cursor: pointer; }
 .restock-qty button:hover { background: var(--mint-soft); }
 .restock-qty input { box-sizing: border-box; width: 66px; min-height: 42px; border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); background: #fff; color: var(--ink); font-weight: 800; text-align: center; -moz-appearance: textfield; }
 .restock-qty input::-webkit-outer-spin-button, .restock-qty input::-webkit-inner-spin-button { margin: 0; -webkit-appearance: none; }
-.restock-line-remove { min-height: 42px; padding: 0 8px; border: 0; background: transparent; color: #a63d35; font-size: .78rem; font-weight: 800; cursor: pointer; }
+.restock-line-remove { min-height: 42px; padding: 0 8px; border: 0; background: transparent; color: #a63d35; font-size: .8rem; font-weight: 800; cursor: pointer; }
 .restock-line-remove:hover { text-decoration: underline; }
 .restock-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px; border-top: 1px solid var(--line); background: #f7faf7; color: var(--muted); font-size: .8rem; }
 .restock-primary, .restock-refresh { min-height: 42px; padding: 0 16px; border-radius: 9px; font-weight: 800; cursor: pointer; }
@@ -63,16 +63,16 @@
 .restock-row.is-just-sent { background: var(--mint-soft); }
 .restock-row > div { display: grid; gap: 4px; flex: 1; min-width: 0; }
 .restock-row strong { color: var(--ink); font: 700 .9rem 'Manrope', sans-serif; }
-.restock-row small { color: var(--muted); font-size: .76rem; }
+.restock-row small { color: var(--muted); font-size: .8rem; }
 .restock-row small.restock-row-hint { color: var(--forest); font-weight: 700; }
 
 /* A warehouse request is not opened like a transfer — the whole row is not a
    link, the action on it is. */
 .restock-row-static:hover { background: transparent; }
-.restock-order-link { padding: 9px 14px; border: 1px solid var(--forest); border-radius: 9px; color: var(--forest); font-size: .76rem; font-weight: 800; white-space: nowrap; text-decoration: none; }
+.restock-order-link { padding: 9px 14px; border: 1px solid var(--forest); border-radius: 9px; color: var(--forest); font-size: .8rem; font-weight: 800; white-space: nowrap; text-decoration: none; }
 .restock-order-link:hover { background: var(--forest); color: #fff; }
 .restock-supply-block { margin-bottom: 16px; }
-.restock-supply-block h3 { margin: 0 0 6px; color: #1b634b; font: 800 .74rem 'Manrope', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.restock-supply-block h3 { margin: 0 0 6px; color: #1b634b; font: 800 .8rem 'Manrope', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .restock-message { padding: 12px 15px; border-left: 3px solid var(--forest); border-radius: 5px; background: var(--mint-soft); color: var(--forest); font-size: .86rem; }
 .restock-draft-link { display: block; padding: 12px 15px; border: 1px solid #b6d6c1; border-radius: 10px; background: var(--mint-soft); color: var(--forest); font-size: .85rem; font-weight: 800; text-decoration: none; }
 .restock-filters { display: flex; flex-wrap: wrap; gap: 8px; }

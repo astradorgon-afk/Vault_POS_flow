@@ -186,7 +186,7 @@
 .app-main .content .receiving-row-mark svg { width: 19px; }
 .app-main .content .receiving-empty > svg { width: 34px; color: var(--forest-bright); }
 .restock-low-none { display: flex; align-items: center; gap: 8px; color: var(--forest-bright); }
-.count-pill { margin-left: 4px; padding: 1px 8px; border-radius: 99px; background: var(--amber-soft); color: #86600f; font-size: .75rem; }
+.count-pill { margin-left: 4px; padding: 1px 8px; border-radius: 99px; background: var(--amber-soft); color: #86600f; font-size: .8rem; }
 
 /* An action that is only an icon. The word lives in the tooltip and the label. */
 .icon-button {
@@ -225,7 +225,7 @@
     border: 0;
     border-radius: 50%;
     background: transparent;
-    color: #7b897f;
+    color: #5f6962;
     cursor: pointer;
 }
 .help-tip-button svg { width: 18px; height: 18px; }
@@ -254,7 +254,7 @@
     gap: 6px;
     padding: 4px 10px 4px 8px;
     border-radius: 99px;
-    font: 700 .75rem/1.3 'DM Sans', sans-serif;
+    font: 700 .8rem/1.3 'DM Sans', sans-serif;
     white-space: nowrap;
 }
 .status-badge svg { width: 14px; height: 14px; stroke-width: 2.1; }
@@ -302,7 +302,7 @@
 .todo-icon { grid-row: 1 / span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--forest); color: var(--mint); }
 .todo-icon svg { width: 22px; height: 22px; }
 .todo-tile > strong { font: 800 1.5rem/1 'Manrope', sans-serif; font-variant-numeric: tabular-nums; }
-.todo-go { justify-self: end; color: #a5853a; }
+.todo-go { justify-self: end; color: #7a622b; }
 .todo-go svg { display: block; width: 17px; }
 .todo-label { grid-column: 2 / -1; grid-row: 2; color: #55492a; font-size: .82rem; font-weight: 600; }
 .todo-tile.is-loading { border-color: var(--line); background: #fff; opacity: .6; }
@@ -319,13 +319,13 @@
 
 /* ---------- Transfers: where it stands, as pictures ---------- */
 .flow-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0 0 18px; padding: 18px 8px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--panel); box-shadow: var(--shadow-card); list-style: none; }
-.flow-steps li { position: relative; display: grid; justify-items: center; gap: 7px; color: #7b897f; text-align: center; }
+.flow-steps li { position: relative; display: grid; justify-items: center; gap: 7px; color: #5f6962; text-align: center; }
 .flow-steps li + li::before { content: ''; position: absolute; top: 18px; right: calc(50% + 24px); left: calc(-50% + 24px); height: 2px; border-radius: 2px; background: var(--line-strong); }
 .flow-steps li:is(.is-done, .is-now) + li:is(.is-done, .is-now)::before,
 .flow-steps li.is-done + li::before { background: var(--forest-bright); }
 .flow-dot { display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid var(--line-strong); border-radius: 50%; background: #fff; }
 .flow-dot svg { width: 18px; height: 18px; }
-.flow-steps strong { font: 700 .78rem/1.2 'DM Sans', sans-serif; }
+.flow-steps strong { font: 700 .8rem/1.2 'DM Sans', sans-serif; }
 .flow-steps .is-done { color: var(--forest-bright); }
 .flow-steps .is-done .flow-dot { border-color: var(--forest-bright); background: var(--forest-bright); color: #fff; }
 .flow-steps .is-now { color: var(--ink); }
@@ -360,7 +360,7 @@
     .is-railed .nav-link { position: relative; justify-content: center; min-height: 40px; padding: 0; }
     .is-railed .nav-link:hover { transform: none; }
     .is-railed .nav-group + .nav-group { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .12); }
-    .is-railed .nav-link small { position: absolute; top: 1px; right: 2px; min-width: 18px; margin: 0; padding: 0 4px; font-size: .68rem; line-height: 17px; }
+    .is-railed .nav-link small { position: absolute; top: 1px; right: 2px; min-width: 18px; margin: 0; padding: 0 4px; font-size: .8rem; line-height: 17px; }
     .is-railed .sidebar-footer { justify-content: center; padding: 10px 0; }
     /* The words stay for screen readers; the tooltip shows them to everyone else. */
     .is-railed :is(.nav-heading, .nav-link > span, .brand > span:last-child, .sidebar-footer > strong) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -408,7 +408,7 @@
     .ov-hero { flex-direction: column; align-items: stretch; gap: 12px; }
     /* Three small tiles in a row, icon over word. */
     .start-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-    .start-actions a { min-height: 62px; flex-direction: column; justify-content: center; gap: 5px; padding: 6px; font-size: .78rem; text-align: center; }
+    .start-actions a { min-height: 62px; flex-direction: column; justify-content: center; gap: 5px; padding: 6px; font-size: .8rem; text-align: center; }
     .app-main .content .ov-stock-stats { flex-direction: row; gap: 8px; }
     .todo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .todo-tile { grid-template-columns: 38px 1fr auto; column-gap: 10px; padding: 12px; }
@@ -418,6 +418,6 @@
     .stage-chips::-webkit-scrollbar { display: none; }
     .stage-chips button { min-height: 44px; }
     .flow-steps { padding: 14px 4px 12px; }
-    .flow-steps strong { font-size: .72rem; }
+    .flow-steps strong { font-size: .8rem; }
 }
 @media (prefers-reduced-motion: reduce) { .icon-button.is-busy svg { animation-duration: 2.4s; } }

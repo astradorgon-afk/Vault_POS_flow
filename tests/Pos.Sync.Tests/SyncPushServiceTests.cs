@@ -743,7 +743,9 @@ public sealed class SyncPushServiceTests
         PurchaseOrder order = await host.AddOrderAsync();
         host.ReceiptsReturn(Result<GoodsReceiptId>.Failure(PurchasingErrors.ReceiptExpiryRequired(1)));
         await PushAsync(host, Count(host, 1, new(order.Id.Value, [Line(order.Lines.Single().Id.Value, 4m)], [], false)));
-        Guid failure = (await host.Failures.ListAsync(10, CancellationToken.None)).Single().Id;
+        SyncFailureView listed = (await host.Failures.ListAsync(10, CancellationToken.None)).Single();
+        listed.DeviceName.Should().Be(host.Device.Name, "people know a device by its name, not its identifier");
+        Guid failure = listed.Id;
 
         await host.Failures.RetryAsync(failure, CancellationToken.None);
         (await host.Failures.ListAsync(10, CancellationToken.None)).Single().Status.Should().Be("RetryScheduled");

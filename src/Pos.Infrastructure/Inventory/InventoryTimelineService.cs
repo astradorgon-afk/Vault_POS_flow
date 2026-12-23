@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Pos.Application.Common.Abstractions;
 using Pos.Domain.Common;
 using Pos.Domain.Inventory;
 using Pos.Infrastructure.Persistence;
@@ -7,13 +6,18 @@ using Pos.Infrastructure.Persistence;
 namespace Pos.Infrastructure.Inventory;
 
 /// <summary>Reads an authorization-scoped movement chain for one document.</summary>
-public sealed class InventoryTimelineService(
-    PosDbContext context,
-    ICurrentUser currentUser)
+public sealed class InventoryTimelineService(PosDbContext context)
 {
+    /// <summary>Reads the movements of one document, oldest first.</summary>
+    /// <param name="documentType">The kind of document.</param>
+    /// <param name="documentId">The document.</param>
+    /// <param name="locations">The locations the reader may see, or null when they act business-wide.</param>
+    /// <param name="cancellationToken">Cancels the read.</param>
+    /// <returns>The movements the reader may see, or null when there are none.</returns>
     public async Task<InventoryTimeline?> GetAsync(
         ReferenceDocumentType documentType,
         Guid documentId,
+        IReadOnlyCollection<LocationId>? locations,
         CancellationToken cancellationToken)
     {
         IQueryable<InventoryMovement> query = context.InventoryMovements
@@ -21,9 +25,9 @@ public sealed class InventoryTimelineService(
             .Where(m => m.ReferenceDocumentType == documentType
                         && m.ReferenceDocumentId == documentId);
 
-        if (!currentUser.HasAllLocations)
+        if (locations is not null)
         {
-            LocationId[] assigned = [.. currentUser.AssignedLocations];
+            LocationId[] assigned = [.. locations];
             query = query.Where(m => assigned.Contains(m.LocationId));
         }
 
@@ -39,11 +43,18 @@ public sealed class InventoryTimelineService(
             return null;
         }
 
-        Guid[] productIds = [.. movements.Select(m => m.ProductId.Value).Distinct()];
+        ProductId[] productIds = [.. movements.Select(m => m.ProductId).Distinct()];
         Dictionary<Guid, string> productNames = await context.Products
             .AsNoTracking()
-            .Where(p => productIds.Contains(p.Id.Value))
+            .Where(p => productIds.Contains(p.Id))
             .ToDictionaryAsync(p => p.Id.Value, p => p.Name, cancellationToken)
+            .ConfigureAwait(false);
+
+        LocationId[] locationIds = [.. movements.Select(m => m.LocationId).Distinct()];
+        Dictionary<Guid, string> locationNames = await context.Locations
+            .AsNoTracking()
+            .Where(l => locationIds.Contains(l.Id))
+            .ToDictionaryAsync(l => l.Id.Value, l => l.Name, cancellationToken)
             .ConfigureAwait(false);
 
         List<InventoryTimelineGroup> groups = [.. movements
@@ -65,7 +76,10 @@ public sealed class InventoryTimelineService(
                     m.UnitCost,
                     m.SourceLocationId?.Value,
                     m.DestinationLocationId?.Value,
-                    m.ReversesMovementGroupId?.Value)).ToList()))];
+                    m.ReversesMovementGroupId?.Value)
+                {
+                    LocationName = locationNames.GetValueOrDefault(m.LocationId.Value),
+                }).ToList()))];
 
         return new InventoryTimeline(
             documentType.ToString(),
@@ -100,4 +114,8 @@ public sealed record InventoryTimelineLeg(
     decimal UnitCost,
     Guid? SourceLocationId,
     Guid? DestinationLocationId,
-    Guid? ReversesMovementGroupId);
+    Guid? ReversesMovementGroupId)
+{
+    /// <summary>Gets the name of the location whose stock moved.</summary>
+    public string? LocationName { get; init; }
+}

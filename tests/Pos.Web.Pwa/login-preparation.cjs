@@ -86,7 +86,7 @@ const snapshot = {
     await page.goto(origin + '/login');
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
     await page.getByText('Opening saved data').waitFor({ state: 'hidden' });
-    if (await page.getByLabel('Enroll installation').count())
+    if (await page.getByLabel('Setup code').count())
       throw new Error('Enrollment is still shown for an enrolled installation.');
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('account-password');

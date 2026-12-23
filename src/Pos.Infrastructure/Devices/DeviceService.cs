@@ -236,7 +236,7 @@ public sealed class DeviceService(
         {
             return Result<DeviceRegistration>.Failure(Error.Conflict(
                 "device.already_enrolled",
-                "This device has already been enrolled. Revoke it and register a new one instead."));
+                "This device is already set up. Revoke it and register a new one instead."));
         }
 
         // Outstanding codes are burned first: reissuing must not leave an older
@@ -290,7 +290,7 @@ public sealed class DeviceService(
         {
             return Result<DeviceId>.Failure(new Error(
                 "device.enrolment_code_invalid",
-                "This enrolment code is not valid. Ask an administrator for a new one.",
+                "This code is not valid. Ask an administrator for a new one.",
                 ErrorType.Unauthenticated));
         }
 

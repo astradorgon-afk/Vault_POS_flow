@@ -111,7 +111,7 @@ public sealed class DeviceEnrolmentCode : Entity<Guid>
         {
             return Result.Failure(new Error(
                 "device.enrolment_code_invalid",
-                "This enrolment code is not valid. Ask an administrator for a new one.",
+                "This code is not valid. Ask an administrator for a new one.",
                 ErrorType.Unauthenticated));
         }
 

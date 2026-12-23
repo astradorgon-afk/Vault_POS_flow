@@ -22,7 +22,7 @@
     <section class="pos-blocked" role="alert">
         <span>Access required</span>
         <h2>This account cannot administer people and roles.</h2>
-        <p>Ask an administrator for the <code>user.manage</code> or <code>role.manage</code> permission.</p>
+        <p>Ask an administrator for access.</p>
     </section>
 }
 else
@@ -110,7 +110,7 @@ else
                                 <td data-label="Roles">
                                     <div class="chip-row">
                                         @if (user.Roles.Count == 0) { <span class="pr-muted">No role</span> }
-                                        @foreach (string role in user.Roles) { <span class="pr-chip">@role</span> }
+                                        @foreach (string role in user.Roles) { <span class="pr-chip">@DisplayText.Words(role)</span> }
                                     </div>
                                 </td>
                                 <td data-label="Locations">
@@ -121,7 +121,7 @@ else
                                 </td>
                                 <td data-label="Status">
                                     @if (!user.IsActive) { <span class="status-chip status-disabled">Disabled</span> }
-                                    else if (user.TwoFactorEnabled) { <span class="status-chip status-submitted">Active · 2FA</span> }
+                                    else if (user.TwoFactorEnabled) { <span class="status-chip status-submitted">Active · two-factor</span> }
                                     else { <span class="status-chip status-approved">Active</span> }
                                 </td>
                                 <td class="pr-muted rt-hide-sm" data-label="Last sign-in">@(user.LastLoginAtUtc is { } last ? last.InStoreTime().ToString("d MMM, h:mm tt", CultureInfo.InvariantCulture) : "Never")</td>
@@ -284,7 +284,7 @@ else
                                 <p>@@@detail.User.UserName@(string.IsNullOrWhiteSpace(detail.User.Email) ? "" : " · " + detail.User.Email)@(string.IsNullOrWhiteSpace(detail.User.EmployeeCode) ? "" : " · " + detail.User.EmployeeCode)</p>
                                 <div class="chip-row">
                                     <span class="status-chip @(detail.User.IsActive ? "status-approved" : "status-disabled")">@(detail.User.IsActive ? "Active" : "Disabled")</span>
-                                    @if (detail.User.TwoFactorEnabled) { <span class="status-chip status-submitted">2FA enrolled</span> }
+                                    @if (detail.User.TwoFactorEnabled) { <span class="status-chip status-submitted">Two-factor on</span> }
                                     @if (detail.HasPin) { <span class="status-chip status-submitted">PIN set</span> }
                                     @if (detail.IsLockedOut) { <span class="status-chip status-disabled">Locked out</span> }
                                     <span class="pr-meta">@TierName(detail.User.ApprovalTier) · @(detail.User.LastLoginAtUtc is { } last ? "last sign-in " + last.InStoreTime().ToString("d MMM, h:mm tt", CultureInfo.InvariantCulture) : "never signed in")</span>
@@ -331,7 +331,7 @@ else
                                             bool on = userDetailRoles.Contains(role.Name);
                                             <label class="check-chip @(on ? "on" : "") @(IsSelf ? "static-chip" : "")" title="@role.Description">
                                                 <input type="checkbox" checked="@on" disabled="@IsSelf" @onchange="() => ToggleUserRole(role.Name)" />
-                                                <span>@role.Name</span>
+                                                <span>@DisplayText.Words(role.Name)</span>
                                             </label>
                                         }
                                     </div>
@@ -438,8 +438,8 @@ else
                                 </div>
 
                                 <div class="pr-card">
-                                    <h3>Two-factor sign-in <small>@(detail.User.TwoFactorEnabled ? "Enrolled" : "Not enrolled")</small></h3>
-                                    <p class="pr-note">For a lost phone. They enrol again at next sign-in.</p>
+                                    <h3>Two-factor sign-in <small>@(detail.User.TwoFactorEnabled ? "On" : "Off")</small></h3>
+                                    <p class="pr-note">For a lost phone. They set it up again at next sign-in.</p>
                                     <div class="pr-inline">
                                         <input type="text" aria-label="Reason for resetting two-factor" placeholder="Reason (5+ characters)" @bind="twoFactorReason" @bind:event="oninput" disabled="@(IsSelf || !detail.User.TwoFactorEnabled)" />
                                         <button type="button" class="pr-btn" @onclick="ResetTwoFactorAsync" disabled="@(resettingTwoFactor || IsSelf || !detail.User.TwoFactorEnabled || twoFactorReason.Trim().Length < 5)">@(resettingTwoFactor ? "Resetting…" : "Reset two-factor")</button>
@@ -594,7 +594,7 @@ else
                 {
                     <button type="button" class="pr-role-card" @onclick="() => SelectRoleAsync(role.Id)">
                         <span class="pr-role-head">
-                            <strong>@role.Name</strong>
+                            <strong>@DisplayText.Words(role.Name)</strong>
                             @if (role.IsSystemRole) { <span class="pr-flag">System</span> }
                             @if (role.IsSystemRole && string.Equals(role.Name, Roles.Owner, StringComparison.Ordinal)) { <span class="pr-flag">Not editable</span> }
                         </span>
@@ -613,7 +613,7 @@ else
                 @if (pendingRoleClose)
                 {
                     <div class="pr-confirm" role="alertdialog" aria-label="Unsaved changes">
-                        <span>You have unsaved permission changes for @selected.Name. Leave them?</span>
+                        <span>You have unsaved permission changes for @DisplayText.Words(selected.Name). Leave them?</span>
                         <div>
                             <button type="button" class="pr-btn" @onclick="() => pendingRoleClose = false">Keep editing</button>
                             <button type="button" class="pr-btn danger" @onclick="DiscardRoleChanges">Discard changes</button>
@@ -623,7 +623,7 @@ else
                     <header class="pr-pane-head">
                         <div class="pr-identity">
                             <div>
-                                <h2 id="pr-dialog-title">@selected.Name</h2>
+                                <h2 id="pr-dialog-title">@DisplayText.Words(selected.Name)</h2>
                                 <p>@selected.Description</p>
                                 <div class="chip-row">
                                     <span class="status-chip status-submitted">@selected.MemberCount @(selected.MemberCount == 1 ? "person" : "people")</span>
@@ -643,8 +643,7 @@ else
                     else if (SelectedRoleIsOwner)
                     {
                         <div class="pr-self">
-                            The Owner role is what every other authority is measured against, so its permissions are
-                            fixed in code rather than edited here. Change them in <code>Roles.DefaultGrants</code>.
+                            The Owner can always do everything, so this role cannot be changed.
                         </div>
                     }
 
@@ -1812,7 +1811,7 @@ else
         {
             ApiResult<string> response = await Api.ResetUserTwoFactorAsync(
                 detail.User.Id, twoFactorReason.Trim(), CancellationToken.None);
-            ShowResult(response.IsSuccess, "Two-factor authentication reset; the account must enrol again.", response.Error);
+            ShowResult(response.IsSuccess, "Two-factor sign-in was reset. They set it up again at next sign-in.", response.Error);
             if (response.IsSuccess)
             {
                 twoFactorReason = string.Empty;
@@ -2024,7 +2023,7 @@ else
         foreach (Guid id in ids)
         {
             string? label = locations.FirstOrDefault(location => location.Id == id)?.Code;
-            labels.Add(label ?? id.ToString()[..8]);
+            labels.Add(label ?? "Unknown location");
         }
         return labels;
     }
@@ -2032,7 +2031,7 @@ else
     private string LocationLabel(Guid id)
         => locations.FirstOrDefault(location => location.Id == id) is { } location
             ? $"{location.Code} · {location.Name}"
-            : id.ToString();
+            : "Unknown location";
 
     private static string Initials(string name)
     {

@@ -43,7 +43,7 @@
                             <strong>@request.Summary</strong>
                             <span>@request.ProductName <i aria-hidden="true">·</i> @request.ProductSku</span>
                         </div>
-                        <span class="approval-status status-@request.Status.ToLowerInvariant()">@request.Status</span>
+                        <span class="approval-status status-@request.Status.ToLowerInvariant()">@DisplayText.Words(request.Status)</span>
                     </header>
 
                     <p class="approval-reason">&ldquo;@request.Reason&rdquo;</p>
@@ -56,7 +56,7 @@
                     @if (request.DecidedAtUtc is { } decided)
                     {
                         <p class="approval-decision">
-                            @request.Status by <strong>@(request.DecidedByName ?? "an approver")</strong>
+                            @DisplayText.Words(request.Status) by <strong>@(request.DecidedByName ?? "an approver")</strong>
                             on @decided.ToLocalTime().ToString("d MMM yyyy, HH:mm", CultureInfo.CurrentCulture)@(request.DecisionNote is { } note ? $" — {note}" : "")
                         </p>
                     }

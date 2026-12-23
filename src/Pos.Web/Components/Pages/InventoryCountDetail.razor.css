@@ -12,10 +12,10 @@
 .sheet-category { flex:0 1 190px; }
 .sheet-category select { width:100%; height:42px; padding:0 11px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); font-size:.82rem; font-weight:600; }
 .sheet-filters { display:flex; flex-wrap:wrap; gap:6px; }
-.sheet-filter { display:inline-flex; align-items:center; gap:7px; height:42px; padding:0 14px; border:1px solid var(--line-strong); border-radius:9px; background:#fff; color:var(--muted); font-weight:800; font-size:.78rem; cursor:pointer; }
+.sheet-filter { display:inline-flex; align-items:center; gap:7px; height:42px; padding:0 14px; border:1px solid var(--line-strong); border-radius:9px; background:#fff; color:var(--muted); font-weight:800; font-size:.8rem; cursor:pointer; }
 .sheet-filter:hover { border-color:var(--forest-bright); color:var(--ink); }
 .sheet-filter.is-on { border-color:var(--forest); background:var(--mint-soft); color:var(--forest); }
-.sheet-filter b { padding:2px 8px; border-radius:99px; background:#f1f4f1; font-variant-numeric:tabular-nums; font-size:.72rem; }
+.sheet-filter b { padding:2px 8px; border-radius:99px; background:#f1f4f1; font-variant-numeric:tabular-nums; font-size:.8rem; }
 
 /* Row cues, on the count-sheet rows this page now renders. They were written
    for the old <table> and keyed off <td>, which no longer exists here. */
@@ -37,7 +37,7 @@
 .action-button.subtle:hover { color:var(--ink); }
 .action-button:disabled { opacity:.5; cursor:default; }
 .reason-editor { display:grid; gap:8px; margin-top:12px; padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:var(--panel); }
-.reason-label { color:var(--muted); font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+.reason-label { color:var(--muted); font-size:.8rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
 .reason-input { height:44px; padding:0 12px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); font-weight:600; }
 .reason-actions { display:flex; gap:10px; justify-content:flex-end; }
 @media(max-width:620px){
@@ -56,7 +56,7 @@
 .cnt-sheet-head .cs-btn { flex:none; }
 
 /* What the last scan did. */
-.cnt-scan-note { display:flex; align-items:center; gap:8px; margin:0 24px 12px; padding:10px 12px; border-radius:8px; background:#edf5ef; color:#1b634b; font-size:.78rem; font-weight:600; }
+.cnt-scan-note { display:flex; align-items:center; gap:8px; margin:0 24px 12px; padding:10px 12px; border-radius:8px; background:#edf5ef; color:#1b634b; font-size:.8rem; font-weight:600; }
 .cnt-scan-note ::deep svg { width:16px; height:16px; flex:none; }
 
 /* The finders sit inside the card's own margins instead of running to its edge. */
@@ -71,11 +71,12 @@
 .sheet-filter { height:38px; }
 
 /* Rows at ledger height: product, the system figure, the count and its effect. */
-.cs-table-head, .cs-row { grid-template-columns:minmax(0,1fr) 52px 120px 104px; gap:12px; align-items:center; }
+.cs-table-head { letter-spacing:.03em; }
+.cs-table-head, .cs-row { grid-template-columns:minmax(0,1fr) 58px 120px 104px; gap:12px; align-items:center; }
 .cs-row { min-height:0; padding:13px 24px; }
 .cs-product { padding-top:0; }
 .cs-name { line-height:1.4; }
-.cnt-when { margin-left:3px; color:#98a69e; }
+.cnt-when { margin-left:3px; color:#5e6762; }
 .cnt-label { display:none; }
 .cs-due-cell { padding-top:0; }
 .cs-qty-cell { display:grid; justify-items:start; gap:2px; }
@@ -94,7 +95,7 @@
     .cnt-dock { position:sticky; bottom:16px; z-index:30; display:flex; align-items:center; gap:10px; margin-top:16px; padding:10px 10px 10px 16px; border:1px solid #d6e0d9; border-radius:14px; background:rgba(255,255,255,.97); box-shadow:0 14px 34px -14px rgba(21,60,43,.38); }
     .cnt-dock-status { display:grid; gap:1px; min-width:0; margin-right:auto; }
     .cnt-dock-status strong { color:#17382d; font-size:.84rem; font-variant-numeric:tabular-nums; }
-    .cnt-dock-status span { overflow:hidden; color:#73817b; font-size:.72rem; text-overflow:ellipsis; white-space:nowrap; }
+    .cnt-dock-status span { overflow:hidden; color:#5d6864; font-size:.8rem; text-overflow:ellipsis; white-space:nowrap; }
     .cnt-dock .cs-btn { min-height:48px; padding-inline:16px; font-size:.86rem; }
     .cnt-dock .cs-btn ::deep svg { width:16px; height:16px; }
 }
@@ -122,12 +123,12 @@
     .cs-row { grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"prod prod prod" "sys qty var"; gap:10px 14px; padding:14px 16px; }
     .cs-row > .cs-product { grid-area:prod; padding-right:0; }
     .cs-due-cell { grid-area:sys; position:static; display:grid; gap:4px; align-self:start; }
-    .cnt-label { display:block; color:#73817b; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+    .cnt-label { display:block; color:#5d6864; font-size:.8rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
     .cs-qty-cell { grid-area:qty; align-self:start; }
-    .cs-qty-cell::before { margin-bottom:4px; font-size:.72rem; }
+    .cs-qty-cell::before { margin-bottom:4px; font-size:.8rem; }
     .cs-stepper { width:132px; height:44px; }
     .cs-second-cell { grid-area:var; align-self:start; justify-self:end; text-align:right; }
-    .cs-second-label { margin:0 0 4px; font-size:.72rem; }
+    .cs-second-label { margin:0 0 4px; font-size:.8rem; }
     .cs-derived { justify-content:flex-end; margin-top:4px; }
 
     .office-head > .status-chip { align-self:flex-start; }

@@ -284,7 +284,7 @@ else if (order is { } o)
             <ul class="po-timeline">
                 @foreach (PosPurchaseApproval decision in o.Approvals.OrderBy(a => a.DecidedAtUtc))
                 {
-                    <li><strong>@decision.Decision</strong> by @PersonName(decision.ApproverUserId) · @decision.DecidedAtUtc.InStoreTime().ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)@(string.IsNullOrWhiteSpace(decision.Notes) ? "" : " — " + decision.Notes)</li>
+                    <li><strong>@DisplayText.Words(decision.Decision)</strong> by @PersonName(decision.ApproverUserId) · @decision.DecidedAtUtc.InStoreTime().ToString("d MMM yyyy, h:mm tt", CultureInfo.InvariantCulture)@(string.IsNullOrWhiteSpace(decision.Notes) ? "" : " — " + decision.Notes)</li>
                 }
             </ul>
         </section>

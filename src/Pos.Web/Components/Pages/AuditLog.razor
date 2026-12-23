@@ -144,7 +144,7 @@
                                         <strong>@item.OccurredAtUtc.InStoreTime().ToString("HH:mm", CultureInfo.InvariantCulture)</strong>
                                         <small>@AuditLogView.Ago(item.OccurredAtUtc)</small>
                                     </td>
-                                    <td class="rt-primary"><span class="audit-action">@AuditLogView.ActionLabel(item.Action)</span><small class="audit-code">@item.Action</small></td>
+                                    <td class="rt-primary"><span class="audit-action">@AuditLogView.ActionLabel(item.Action)</span></td>
                                     <td data-label="Who">
                                         @if (item.UserId is not null)
                                         {

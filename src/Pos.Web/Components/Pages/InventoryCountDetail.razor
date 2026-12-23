@@ -12,7 +12,7 @@
     <section class="pos-blocked" role="alert">
         <span>Access required</span>
         <h2>This account cannot view inventory counts.</h2>
-        <p>Ask an administrator for the <code>inventory.view</code> permission.</p>
+        <p>Ask an administrator for access.</p>
     </section>
 }
 else if (detail is null && loadingDetail)
@@ -171,9 +171,9 @@ else
                                     <div class="cs-name">@ProductDisplayName(line.ProductId)</div>
                                     <div class="cs-sku">
                                         @(ProductSku(line.ProductId) ?? $"Line {line.LineNo}")
-                                        @if (line.BatchId is { } batchId)
+                                        @if (line.LotNumber is { } lot)
                                         {
-                                            <text> · lot @ShortId(batchId)</text>
+                                            <text> · lot @lot</text>
                                         }
                                         <span class="cnt-when">· @(line.CountedAtUtc?.InStoreTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture) ?? "not counted yet")</span>
                                     </div>

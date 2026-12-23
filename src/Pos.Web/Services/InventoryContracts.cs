@@ -42,7 +42,11 @@ public sealed record PosInventoryCountLineView(
     decimal UnitCost,
     decimal? VarianceValue,
     bool IsRepeatVariance,
-    DateTimeOffset? CountedAtUtc);
+    DateTimeOffset? CountedAtUtc)
+{
+    /// <summary>Gets the lot number printed on the pack.</summary>
+    public string? LotNumber { get; init; }
+}
 
 /// <summary>A product category, used to scope a category or cycle count.</summary>
 public sealed class PosCategory
@@ -137,7 +141,11 @@ public sealed record PosTransferAllocationView(
     Guid? BatchId,
     decimal PickedQuantity,
     decimal ReceivedQuantity,
-    decimal DamagedQuantity);
+    decimal DamagedQuantity)
+{
+    /// <summary>Gets the lot number printed on the pack.</summary>
+    public string? LotNumber { get; init; }
+}
 
 /// <summary>One arrival receipt line, keyed to a dispatched allocation.</summary>
 public sealed record PosTransferReceiveLine(
@@ -242,6 +250,9 @@ public sealed class PosInventoryTimelineLeg
 
     /// <summary>Gets or sets the location the leg applied to.</summary>
     public Guid LocationId { get; set; }
+
+    /// <summary>Gets or sets the location name, when the server knows it.</summary>
+    public string? LocationName { get; set; }
 
     /// <summary>Gets or sets the bucket state.</summary>
     public string State { get; set; } = string.Empty;

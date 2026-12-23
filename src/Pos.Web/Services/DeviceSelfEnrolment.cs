@@ -55,7 +55,7 @@ public sealed class DeviceSelfEnrolment(
     {
         if (!CanEnrolThisDevice)
         {
-            return ApiResult<string>.Failure("Your account cannot set up devices. Ask an administrator for an enrollment code.");
+            return ApiResult<string>.Failure("Your account cannot set up devices. Ask an administrator for a setup code.");
         }
 
         string name = string.Create(

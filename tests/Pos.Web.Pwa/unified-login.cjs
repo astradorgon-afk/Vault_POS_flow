@@ -57,7 +57,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5432';
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
     if (new URL(page.url()).pathname !== '/login') throw new Error('Login URL changed offline.');
     if (await page.getByLabel('Two-factor code').count()) throw new Error('Two-factor field remained offline.');
-    await page.getByLabel('Enroll installation').waitFor();
+    await page.getByLabel('Setup code').waitFor();
     await page.getByLabel('Username or email').waitFor();
     await page.getByLabel('Password', { exact: true }).waitFor();
     if (errors.length) throw new Error(errors.join('; '));

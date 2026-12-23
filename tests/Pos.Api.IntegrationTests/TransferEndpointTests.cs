@@ -412,6 +412,37 @@ public sealed class TransferEndpointTests(PosApiFactory factory)
         dispatchMovements.Single(m => m.State == InventoryState.InTransit && m.BatchId == batchLater.Value)
             .QuantityDelta.Should().Be(1m);
 
+        // People read the lot number printed on the pack and the location's
+        // name, so both travel with the identifiers.
+        using (HttpResponseMessage detail = await GetAsync(client, FormattableString.Invariant($"/api/v1/transfers/{transferId}"), approver))
+        using (JsonDocument body = JsonDocument.Parse(await detail.Content.ReadAsStringAsync()))
+        {
+            body.RootElement.GetProperty("lines")[0].GetProperty("allocations").EnumerateArray()
+                .Select(a => a.GetProperty("lotNumber").GetString()).Should().BeEquivalentTo("LOT-E", "LOT-L");
+        }
+
+        using (HttpResponseMessage history = await GetAsync(
+            client, FormattableString.Invariant($"/api/v1/inventory/timeline/TransferShipment/{shipmentId}"), approver))
+        {
+            history.StatusCode.Should().Be(HttpStatusCode.OK, await history.Content.ReadAsStringAsync());
+            using JsonDocument body = JsonDocument.Parse(await history.Content.ReadAsStringAsync());
+            body.RootElement.GetProperty("groups").EnumerateArray()
+                .SelectMany(group => group.GetProperty("legs").EnumerateArray())
+                .Should().OnlyContain(leg => !string.IsNullOrEmpty(leg.GetProperty("locationName").GetString())
+                    && leg.GetProperty("productName").GetString() == $"Batched {seed.Suffix}");
+        }
+
+        // Someone confined to another place is told nothing about it.
+        LocationId elsewhere = await factory.CreateLocationAsync("FEFO-X", "Another Store");
+        await factory.CreateUserAsync("fefo-outsider", Roles.StoreManager, locations: [elsewhere]);
+        using (HttpResponseMessage hidden = await GetAsync(
+            client,
+            FormattableString.Invariant($"/api/v1/inventory/timeline/TransferShipment/{shipmentId}"),
+            await SignInAsync(client, "fefo-outsider")))
+        {
+            hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
         using HttpResponseMessage received = await PostAsJsonAsync(
             client,
             FormattableString.Invariant($"/api/v1/transfers/{transferId}/receive"),
@@ -443,6 +474,18 @@ public sealed class TransferEndpointTests(PosApiFactory factory)
             await BalanceSnapshotAsync(seed.Store, batched, batchLater, InventoryState.Available);
         laterAtStore.Quantity.Should().Be(1m, dump);
         laterAtStore.AverageUnitCost.Should().Be(120m, dump);
+
+        // A count sheet names its lots the same way.
+        using HttpResponseMessage opened = await PostAsJsonAsync(client, "/api/v1/inventory/counts",
+            new { locationId = seed.Store.Value, kind = (int)InventoryCountKind.FullPhysical }, approver);
+        opened.StatusCode.Should().Be(HttpStatusCode.Created, await opened.Content.ReadAsStringAsync());
+        using JsonDocument openedBody = JsonDocument.Parse(await opened.Content.ReadAsStringAsync());
+        using HttpResponseMessage sheet = await GetAsync(client,
+            FormattableString.Invariant($"/api/v1/inventory/counts/{openedBody.RootElement.GetProperty("id").GetGuid()}"), approver);
+        using JsonDocument sheetBody = JsonDocument.Parse(await sheet.Content.ReadAsStringAsync());
+        sheetBody.RootElement.GetProperty("lines").EnumerateArray()
+            .Where(line => line.GetProperty("productId").GetGuid() == batched.Value)
+            .Select(line => line.GetProperty("lotNumber").GetString()).Should().BeEquivalentTo("LOT-E", "LOT-L");
     }
 
     [Fact]

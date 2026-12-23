@@ -35,7 +35,10 @@ public sealed class SyncFailureService(
             .Take(bounded)
             .Select(f => new SyncFailureView(
                 f.Id, f.EventId.Value, f.DeviceId.Value, f.ErrorCode, f.ErrorMessage,
-                f.Status.ToString(), f.AttemptCount, f.NextRetryAtUtc, f.CreatedAtUtc))
+                f.Status.ToString(), f.AttemptCount, f.NextRetryAtUtc, f.CreatedAtUtc)
+            {
+                DeviceName = context.Devices.Where(d => d.Id == f.DeviceId).Select(d => d.Name).FirstOrDefault(),
+            })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
@@ -115,4 +118,8 @@ public sealed record SyncFailureView(
     string Status,
     int AttemptCount,
     DateTimeOffset? NextRetryAtUtc,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc)
+{
+    /// <summary>Gets the name of the device the work came from; set when failures are listed.</summary>
+    public string? DeviceName { get; init; }
+}

@@ -3,7 +3,7 @@
 @* For someone who may manage devices: sets this browser up for offline use
    without an enrollment code. Their signed-in session is the approval. *@
 <div class="offline-setup-enrollment">
-    <p>Your account can set up devices, so no enrollment code is needed. This browser will be listed under Devices, where it can be suspended or revoked at any time.</p>
+    <p>Your account can set up devices, so no setup code is needed. This browser will be listed under Devices, where it can be suspended or revoked at any time.</p>
     @if (!string.IsNullOrWhiteSpace(error)) { <div class="form-error" role="alert">@error</div> }
     @if (LocationId is null)
     {

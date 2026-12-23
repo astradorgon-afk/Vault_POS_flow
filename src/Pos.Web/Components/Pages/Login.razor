@@ -98,7 +98,7 @@
                     <h2 id="offline-setup-title">@(deviceEnrolled ? "Offline setup needs attention" : "Set up offline access")</h2>
                     <p id="offline-setup-description">You can use your online workspace now. Offline use is unavailable until this device is registered and prepared.</p>
                     @if (!string.IsNullOrWhiteSpace(error)) { <div class="form-error" role="alert">@error</div> }
-                    <button type="button" class="offline-setup-continue" @onclick="SkipOfflineSetupAsync" disabled="@busy">@(deviceEnrolled ? "Continue online" : "Continue online without enrolling")</button>
+                    <button type="button" class="offline-setup-continue" @onclick="SkipOfflineSetupAsync" disabled="@busy">@(deviceEnrolled ? "Continue online" : "Continue online without setup")</button>
                     @if (!deviceEnrolled && SelfEnrol.CanEnrolThisDevice)
                     {
                         <EnrolThisDevice Locations="locationChoices" LocationId="@(selectedLocationId ?? Session.WorkLocationId)" Busy="busy" OnCode="EnrolWithCodeAsync" />
@@ -107,11 +107,11 @@
                     <div class="offline-setup-enrollment">
                         @if (!deviceEnrolled)
                         {
-                            <label for="enrol-installation">Installation enrollment code</label>
-                            <p>Ask an administrator for the one-time PWA code for this device.</p>
+                            <label for="enrol-installation">Setup code</label>
+                            <p>Ask an administrator for the one-time setup code for this device.</p>
                             <input id="enrol-installation" name="enrol-installation" autocomplete="off" @bind="enrolmentCode" @bind:event="oninput" disabled="@busy" />
                         }
-                        <button type="button" class="offline-setup-submit" @onclick="PrepareOfflineAsync" disabled="@(busy || (!deviceEnrolled && string.IsNullOrWhiteSpace(enrolmentCode)))">@(busy ? "Preparing offline access…" : deviceEnrolled ? "Retry offline setup" : "Enroll and prepare offline access")</button>
+                        <button type="button" class="offline-setup-submit" @onclick="PrepareOfflineAsync" disabled="@(busy || (!deviceEnrolled && string.IsNullOrWhiteSpace(enrolmentCode)))">@(busy ? "Preparing offline access…" : deviceEnrolled ? "Retry offline setup" : "Set up this device")</button>
                     </div>
                     }
                 </section>

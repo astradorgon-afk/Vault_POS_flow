@@ -122,6 +122,7 @@ public sealed class PosSyncFailure
     public Guid Id { get; set; }
     public Guid EventId { get; set; }
     public Guid DeviceId { get; set; }
+    public string? DeviceName { get; set; }
     public string ErrorCode { get; set; } = string.Empty;
     public string ErrorMessage { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;

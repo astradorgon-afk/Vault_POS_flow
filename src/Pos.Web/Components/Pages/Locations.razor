@@ -44,9 +44,9 @@ else
         </article>
         <article>
             <div>
-                <span class="lx-stat-title">Strict stock policy</span>
+                <span class="lx-stat-title">Never below zero</span>
                 <strong>@StrictCount</strong>
-                <small>locations prohibit negative stock</small>
+                <small>locations never let stock go below zero</small>
             </div>
             <span class="lx-stat-icon" aria-hidden="true"><AppIcon Name="void" /></span>
         </article>
@@ -157,7 +157,7 @@ else
                                 </select>
                             </label>
                             <label class="lx-field">
-                                <span>IANA timezone</span>
+                                <span>Time zone</span>
                                 <input class="lx-control" placeholder="Asia/Manila" disabled="@DetailsReadOnly" @bind="editTimeZone" @bind:event="oninput" />
                             </label>
                         </div>
@@ -172,13 +172,13 @@ else
                         </div>
                         <div class="lx-fields">
                             <label class="lx-field">
-                                <span>Negative-stock policy</span>
+                                <span>Selling more than the stock on hand</span>
                                 <select class="lx-control" disabled="@SettingsReadOnly" @bind="editNegativePolicy">
-                                    <option value="0">Prohibit negative stock</option>
+                                    <option value="0">Never allow</option>
                                     <option value="1">Allow with permission</option>
-                                    <option value="2">Offline only, central review</option>
+                                    <option value="2">Only when offline, reviewed later</option>
                                 </select>
-                                <small>Prohibit refuses anything that would go below zero.</small>
+                                <small>“Never allow” refuses anything that would go below zero.</small>
                             </label>
                             <label class="lx-field">
                                 <span>Expiry warning</span>
@@ -271,7 +271,7 @@ else
                     </select>
                 </label>
                 <label class="lx-field">
-                    <span>IANA timezone</span>
+                    <span>Time zone</span>
                     <input class="lx-control" placeholder="Asia/Manila" @bind="newTimeZone" @bind:event="oninput" />
                 </label>
             </div>

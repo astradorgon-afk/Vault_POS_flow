@@ -33,14 +33,14 @@
             </div>
             @if (device is null)
             {
-                <label for="offline-enrol">Enroll installation <span>one-time setup</span></label>
+                <label for="offline-enrol">Setup code <span>one time only</span></label>
                 <input id="offline-enrol" @bind="enrolmentCode" @bind:event="oninput" disabled="@(!ready || !connected || busy)" />
-                <p class="login-help">Connect to enroll this installation. An administrator provides the one-time code. If browser data was cleared, work that was only saved on this device may be gone.</p>
+                <p class="login-help">Connect to the internet to set up this device. An administrator gives you the code. If browser data was cleared, work that was only saved on this device may be gone.</p>
             }
             <div class="login-location">
-                <div class="login-location-trigger"><span class="login-location-arrow" aria-hidden="true">▸</span> Work location <small>@(device?.LocationName ?? (device is null ? "Assigned during enrollment" : "Enrolled on this device"))</small></div>
+                <div class="login-location-trigger"><span class="login-location-arrow" aria-hidden="true">▸</span> Work location <small>@(device?.LocationName ?? (device is null ? "Chosen during setup" : "Set on this device"))</small></div>
             </div>
-            <button type="submit" disabled="@(!ready || busy)">@((device is null) ? "Enroll installation" : "Open workspace")</button>
+            <button type="submit" disabled="@(!ready || busy)">@((device is null) ? "Set up this device" : "Open workspace")</button>
             @if (!connected) { <p class="login-help">A saved employee profile is required to sign in without a connection.</p> }
         </form>
     </LoginSurface>
@@ -565,9 +565,9 @@ else
         {
             <header class="qr-head"><div><span class="eyebrow">Workspace</span><h1>Pending work</h1><p>Review device edits and send them for server confirmation.</p></div></header>
             @if (HasDeviceOnlyWork) { <p class="notice" role="status">@DeviceWorkWarning</p> }
-            <section class="panel"><h2>Synchronization</h2><p>Retries keep the same event ID. Failed work stays on this device for review.</p><div class="actions"><button disabled="@(busy || !connected)" @onclick="DownloadAsync">Refresh downloaded data</button><button class="primary" disabled="@(busy || !connected)" @onclick="SyncAsync">Sync pending work</button></div>
-                @foreach (OfflineOperation operation in operations) { <article class="operation"><strong>@operation.Label</strong><span class="state">@operation.Status</span><small>@operation.UpdatedAtUtc.ToLocalTime().ToString("g") · #@operation.Sequence</small>@if (operation.EntityId is { } id) { <p>Official record: @id</p> }@if (operation.Message is not null) { <p>@operation.Message</p> }@if (operation.EventType == "PwaPurchaseDraft" && (operation.Status is "Needs review" or "Conflict")) { <button @onclick="() => RevisePurchaseAsync(operation)">Revise purchase draft</button> }@if (operation.EventType == "PwaReceivingCount" && (operation.Status is "Needs review" or "Conflict")) { <button @onclick="() => ReviseReceivingAsync(operation)">Correct this count</button> }</article> }
-                @if (operations.Count == 0) { <p>No local operations yet.</p> }
+            <section class="panel"><h2>Send to server</h2><p>Sending again never makes duplicates. Work that fails stays here for you to check.</p><div class="actions"><button disabled="@(busy || !connected)" @onclick="DownloadAsync">Refresh downloaded data</button><button class="primary" disabled="@(busy || !connected)" @onclick="SyncAsync">Sync pending work</button></div>
+                @foreach (OfflineOperation operation in operations) { <article class="operation"><strong>@operation.Label</strong><span class="state">@operation.Status</span><small>@operation.UpdatedAtUtc.ToLocalTime().ToString("g") · #@operation.Sequence</small>@if (operation.Message is not null) { <p>@operation.Message</p> }@if (operation.EventType == "PwaPurchaseDraft" && (operation.Status is "Needs review" or "Conflict")) { <button @onclick="() => RevisePurchaseAsync(operation)">Revise purchase draft</button> }@if (operation.EventType == "PwaReceivingCount" && (operation.Status is "Needs review" or "Conflict")) { <button @onclick="() => ReviseReceivingAsync(operation)">Correct this count</button> }</article> }
+                @if (operations.Count == 0) { <p>No work saved on this device yet.</p> }
             </section>
         }
         else if (section != "overview")
@@ -838,14 +838,14 @@ else
         try { await action(); } catch (Exception ex) { error = UiError.Message(ex); }
         finally { busy = false; StateHasChanged(); }
     }
-    private Task EnrolAsync() => RunAsync("Enrolling browser…", async () => { device = await store!.InvokeAsync<DeviceView>("enrol", enrolmentCode.Trim()); message = "Installation enrolled. Sign in to download data."; });
+    private Task EnrolAsync() => RunAsync("Setting up this device…", async () => { device = await store!.InvokeAsync<DeviceView>("enrol", enrolmentCode.Trim()); message = "This device is set up. Sign in to download data."; });
     private async Task UnifiedOfflineSignInAsync()
     {
         if (!ready || busy) return;
         if (device is null)
         {
-            if (!connected) { error = "Connect to enroll this installation first."; return; }
-            if (string.IsNullOrWhiteSpace(enrolmentCode)) { error = "Enter the one-time enrollment code."; return; }
+            if (!connected) { error = "Connect to the internet to set up this device first."; return; }
+            if (string.IsNullOrWhiteSpace(enrolmentCode)) { error = "Enter the one-time setup code."; return; }
             await EnrolAsync();
             return;
         }
