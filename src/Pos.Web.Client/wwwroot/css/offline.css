@@ -81,6 +81,17 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .cs-count { padding: 4px 11px; border-radius: 99px; background: #f1f4f1; color: var(--muted); font-size: .72rem; font-weight: 800; white-space: nowrap; }
 
 .cs-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 0 18px 14px; }
+/* Scan stays under the top bar while the rows scroll past. */
+.cs-card:has(> .cs-toolbar.is-pinned) { overflow: clip; }
+.cs-toolbar.is-pinned { position: sticky; top: 64px; z-index: 5; flex-wrap: nowrap; justify-content: flex-start; margin-bottom: 14px; padding-block: 10px; border-bottom: 1px solid var(--line); background: #fff; }
+.cs-toolbar.is-pinned .cs-btn { min-height: 48px; }
+.cs-startover { padding-top: 14px; }
+.receiving-open { display: flex; align-items: center; gap: 12px; }
+.receiving-open h1 { margin: 0; font: 800 1.35rem/1.25 'Manrope', sans-serif; overflow-wrap: anywhere; }
+.receiving-open p { margin: 3px 0 0; color: var(--muted); font-size: .86rem; }
+.receiving-back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line-strong); border-radius: 11px; background: #fff; color: var(--forest); cursor: pointer; }
+.receiving-back svg { width: 18px; height: 18px; transform: scaleX(-1); }
+.receiving-row-mark svg { width: 19px; height: 19px; }
 .cs-scan-hint { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .74rem; line-height: 1.5; }
 .cs-scan-hint svg { width: 17px; height: 17px; flex: none; }
 .cs-sheet .cs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 15px; border: 1px solid var(--line-strong); border-radius: 9px; background: #fff; color: var(--forest); font-size: .8rem; font-weight: 800; white-space: nowrap; cursor: pointer; }
@@ -93,7 +104,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .cs-note { margin: 0 18px 16px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 9px; background: #f6faf7; color: #52665a; font-size: .76rem; line-height: 1.6; }
 
 /* The camera and its typed fallback, side by side on anything but a phone. */
-.cs-scanbar { display: grid; gap: 10px; margin: 0 18px 16px; }
+.cs-scanbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; margin: 0 18px 16px; }
 .cs-scanbar .cs-field { margin: 0; }
 
 .cs-table-head { display: none; }
@@ -132,7 +143,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .cs-derived::before { content: ""; width: 5px; height: 5px; flex: none; border-radius: 50%; background: #75a487; }
 
 /* Row actions are the only way into the per-line detail, so they are real targets. */
-.cs-actions { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
+.cs-actions { grid-column: 1 / -1; grid-row: 3; display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
 .cs-actions button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fafcf9; color: #52665a; font-size: .76rem; font-weight: 700; white-space: normal; cursor: pointer; }
 .cs-actions button:hover:enabled { border-color: var(--forest-bright); background: var(--mint-soft); color: var(--forest); }
 .cs-actions svg { width: 15px; height: 15px; flex: none; }
@@ -141,7 +152,6 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .cs-track .cs-field { margin: 0 0 6px; }
 .cs-track .cs-flag { grid-column: 1 / -1; margin: 0; }
 .cs-track .cs-text-btn { margin: 0 0 0 6px; padding: 0; text-decoration: underline; }
-.cs-actions .cs-row-scan { grid-column: 1 / -1; border-color: #d6e5da; background: var(--mint-soft); color: var(--forest); font-size: .82rem; }
 
 .cs-helper { display: flex; align-items: flex-start; gap: 9px; padding: 14px 18px; border-top: 1px solid var(--line); background: #fbfcfa; color: var(--muted); font-size: .74rem; line-height: 1.6; }
 .cs-helper svg { width: 15px; height: 15px; flex: none; margin-top: 1px; }
@@ -176,10 +186,6 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .cs-dlg footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .cs-dlg-status { flex: 1 1 100%; margin: 0 0 6px; color: var(--muted); font-size: .74rem; text-align: left; }
 
-@media (min-width: 720px) {
-    .cs-scanbar { grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; }
-}
-
 /* Only a real monitor gets the five-column table and the side column; below
    that the phone layout above stands. */
 @media (min-width: 1100px) {
@@ -201,7 +207,6 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
     .cs-actions { grid-column: auto; grid-row: auto; grid-template-columns: 1fr; gap: 7px; padding-top: 4px; border-top: 0; }
     .cs-actions button { justify-content: flex-start; min-height: 30px; padding: 2px 0; border: 0; border-radius: 0; background: none; font-size: .72rem; font-weight: 600; white-space: nowrap; }
     .cs-actions button:hover:enabled { background: none; }
-    .cs-actions .cs-row-scan { justify-content: center; min-height: 34px; padding: 6px 7px; border: 1px solid #d6e5da; border-radius: 7px; background: var(--mint-soft); font-size: .72rem; font-weight: 800; }
     .cs-field :is(input, select) { height: 42px; font-size: .82rem; }
 }
 

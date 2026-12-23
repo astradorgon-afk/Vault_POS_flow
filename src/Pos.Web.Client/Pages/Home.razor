@@ -217,70 +217,50 @@ else
         }
         else if (section == "receiving" && CanReceive)
         {
+            @* The list and the count take turns, so on a phone the count is never
+               below a long list of orders. *@
+            @if (ShowDeliveries)
+            {
             <header class="receiving-head"><div><span class="eyebrow">Inventory · inbound stock</span><h1>Goods receiving</h1><p>Record deliveries for downloaded orders headed to your assigned location.</p></div><button type="button" class="receiving-secondary" disabled="@(busy || !connected)" @onclick="DownloadAsync">Refresh</button></header>
             @if (orders.Count == 0) { <div class="receiving-empty"><strong>No downloaded deliveries to show.</strong><span>Connect and refresh to prepare new orders for offline counting.</span></div> }
             <div class="receiving-list">
-                @foreach (OfflineOrder order in orders) { <button type="button" class="receiving-row @(receiving.PurchaseOrderId == order.Id ? "selected" : string.Empty)" @onclick="() => OpenOrderAsync(order.Id)"><span class="receiving-row-mark" aria-hidden="true">↘</span><span class="receiving-row-main"><strong>@(order.Number ?? "Draft order")</strong><small>@Units(order.Lines.Sum(DueOn)) units due</small></span><span class="receiving-state ready">@OrderState(order)</span><span class="receiving-row-arrow" aria-hidden="true">→</span></button> }
+                @foreach (OfflineOrder order in orders) { <button type="button" class="receiving-row" disabled="@busy" @onclick="() => OpenOrderAsync(order.Id)"><span class="receiving-row-mark" aria-hidden="true"><AppIcon Name="box-in" /></span><span class="receiving-row-main"><strong>@(SupplierFor(order) ?? order.Number ?? "Draft order")</strong><small>@(SupplierFor(order) is null ? "" : $"{order.Number ?? "Draft order"} · ")@Units(order.Lines.Sum(DueOn)) units due</small></span><span class="receiving-state ready">@OrderState(order)</span><span class="receiving-row-arrow" aria-hidden="true">→</span></button> }
                 @* A count whose order has since closed stays reachable until it is cleared. *@
-                @foreach (ReceivingWorking count in ClosedOrderCounts) { <button type="button" class="receiving-row @(receiving == count ? "selected" : string.Empty)" @onclick="() => OpenOrderAsync(count.PurchaseOrderId)"><span class="receiving-row-mark" aria-hidden="true">↘</span><span class="receiving-row-main"><strong>@(count.OrderNumber ?? "Saved count")</strong><small>No longer open for receiving</small></span><span class="receiving-state">Saved count</span><span class="receiving-row-arrow" aria-hidden="true">→</span></button> }
+                @foreach (ReceivingWorking count in ClosedOrderCounts) { <button type="button" class="receiving-row" disabled="@busy" @onclick="() => OpenOrderAsync(count.PurchaseOrderId)"><span class="receiving-row-mark" aria-hidden="true"><AppIcon Name="box-in" /></span><span class="receiving-row-main"><strong>@(count.OrderNumber ?? "Saved count")</strong><small>No longer open for receiving</small></span><span class="receiving-state">Saved count</span><span class="receiving-row-arrow" aria-hidden="true">→</span></button> }
             </div>
+            }
+            else
+            {
+            <header class="receiving-open">
+                <button type="button" class="receiving-back" aria-label="All deliveries" title="All deliveries" @onclick="ListDeliveries"><AppIcon Name="arrow" /></button>
+                <div><h1>@(ReceivingOrder is { } open ? SupplierFor(open) ?? receiving.OrderNumber ?? "Delivery" : receiving.OrderNumber ?? "Saved count")</h1><p>@(receiving.OrderNumber ?? "Order")@(ReceivingOrder is { } due ? $" · {Units(due.Lines.Sum(DueOn))} units due" : " · no longer open for receiving")</p></div>
+            </header>
 
             @* The same count sheet the desktop receiving screen uses, so staff
-               who learn one know the other: the lines with a stepper and a
-               per-row scan, then paperwork and the running total. *@
+               who learn one know the other: the lines with a stepper, one Scan
+               button that stays on screen, then paperwork and the running total. *@
             <div class="cs-sheet">
-                @if (receiving.PurchaseOrderId == Guid.Empty)
-                {
-                    <div class="cs-card">
-                        <div class="cs-card-head">
-                            <div><div class="cs-eyebrow">New delivery</div><h2>Choose a delivery</h2><p>Pick one of the downloaded orders above, or choose it here.</p></div>
-                        </div>
-                        <div class="cs-form">
-                            <label class="cs-field">Order
-                                <select value="@receiving.PurchaseOrderId" @onchange="SelectOrderAsync">
-                                    <option value="@Guid.Empty">Choose downloaded order</option>
-                                    @foreach (OfflineOrder order in orders) { <option value="@order.Id">@(order.Number ?? order.Id.ToString("D")) · @order.Status</option> }
-                                </select>
-                            </label>
-                        </div>
-                    </div>
-                }
-                else
-                {
                 <div class="cs-layout">
                     <div class="cs-main">
                         <div class="cs-card">
                             <div class="cs-card-head">
                                 <div>
-                                    <div class="cs-eyebrow">New delivery</div>
                                     <h2>Count what arrived</h2>
-                                    <p>Enter the quantities received in this delivery. Stock changes only after the server confirms it.</p>
+                                    <p>Stock changes only after the server confirms it.</p>
                                 </div>
                                 <span class="cs-count">@ReceivingCountedLines of @receiving.Lines.Count</span>
                             </div>
                             @if (receiving.ReplacesEventId is not null) { <p class="cs-note" role="status">You are correcting a count the server did not accept. Sending this one replaces it.</p> }
 
-                            <div class="cs-toolbar">
-                                @if (confirmingStartOver)
-                                {
-                                    <span role="status">Clear this whole count?</span>
-                                    <button type="button" class="cs-btn" @onclick="() => confirmingStartOver = false">Keep it</button>
-                                    <button type="button" class="cs-btn" disabled="@busy" @onclick="StartOverAsync"><AppIcon Name="void" /> Clear count</button>
-                                }
-                                else
-                                {
-                                    <button type="button" class="cs-btn" disabled="@(busy || !HasEntries(receiving) && ReceivingOrder is not null)" @onclick="() => confirmingStartOver = true"><AppIcon Name="void" /> Start over</button>
-                                    <button type="button" class="cs-btn" disabled="@busy" @onclick="MarkAllArrivedAsync">
-                                        <AppIcon Name="check" /> Mark all arrived
-                                    </button>
-                                }
+                            <div class="cs-toolbar is-pinned">
+                                <button type="button" class="cs-btn cs-primary" data-opens-scanner disabled="@busy" @onclick="OpenReceivingScan"><AppIcon Name="camera" /> Scan</button>
+                                <button type="button" class="cs-btn" disabled="@busy" @onclick="MarkAllArrivedAsync"><AppIcon Name="check" /> Mark all arrived</button>
                             </div>
-                            <p class="cs-help">@(scanMessage ?? "Open a row's scanner, or use the camera below. A scan is matched to the product it belongs to, whichever row it came from.")</p>
-                            <p class="cs-note">Count all arrived units, then enter how many are damaged. Usable = arrived − damaged and anything reported as an issue.</p>
+                            @if (scanMessage is not null) { <p class="cs-note" role="status">@scanMessage</p> }
 
                             <div class="cs-scanbar">
-                                <BarcodeCamera @ref="receivingScanner" OnScan="OnReceivingScanAsync" Result="@scanMessage" />
-                                <label class="cs-field">Barcode<input inputmode="numeric" autocomplete="off" placeholder="Enter barcode value" @bind="manualCode" @bind:event="oninput" /></label>
+                                <BarcodeCamera @ref="receivingScanner" ShowButton="false" OnScan="OnReceivingScanAsync" Result="@scanMessage" />
+                                <label class="cs-field">Barcode<input inputmode="numeric" autocomplete="off" placeholder="Or type the barcode" @bind="manualCode" @bind:event="oninput" /></label>
                                 <button type="button" class="cs-btn" disabled="@string.IsNullOrWhiteSpace(manualCode)" @onclick="CountManualCodeAsync">Count one</button>
                             </div>
 
@@ -327,10 +307,6 @@ else
                                         </div>
 
                                         <div class="cs-actions">
-                                            <button type="button" class="cs-row-scan" data-opens-scanner @onclick="() => OpenReceivingScan(line)"
-                                                    aria-label="Scan barcode for @line.Name">
-                                                <AppIcon Name="camera" /> Scan barcode
-                                            </button>
                                             <button type="button" @onclick="() => OpenReceivingDetail(line)">
                                                 <AppIcon Name="warning" /> @DetailTitle
                                             </button>
@@ -364,7 +340,19 @@ else
 
                             <div class="cs-helper">
                                 <AppIcon Name="info" />
-                                Leave arrived at 0 for items not in this delivery. Damaged and reported issues cannot exceed arrived.
+                                Leave arrived at 0 for items not in this delivery. Usable = arrived − damaged and anything reported as an issue.
+                            </div>
+                            <div class="cs-toolbar cs-startover">
+                                @if (confirmingStartOver)
+                                {
+                                    <span role="status">Clear this whole count?</span>
+                                    <button type="button" class="cs-btn" @onclick="() => confirmingStartOver = false">Keep it</button>
+                                    <button type="button" class="cs-btn" disabled="@busy" @onclick="StartOverAsync"><AppIcon Name="void" /> Clear count</button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="cs-btn" disabled="@(busy || !HasEntries(receiving) && ReceivingOrder is not null)" @onclick="() => confirmingStartOver = true"><AppIcon Name="void" /> Start over</button>
+                                }
                             </div>
                         </div>
 
@@ -430,8 +418,8 @@ else
                         </div>
                     </aside>
                 </div>
-                }
             </div>
+            }
 
             @if (detailLine is { } detailing)
             {
@@ -807,6 +795,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (toTop) { toTop = false; await JS.InvokeVoidAsync("scrollTo", 0, 0); }
         if (!firstRender) return;
         try { appInstalled = await JS.InvokeAsync<bool>("vaultFlowInstall.isInstalled"); }
         catch (JSException) { showInstallSteps = true; }
@@ -1096,13 +1085,20 @@ else
         await store!.InvokeAsync<string>("queue", "PwaPurchaseDraft", payload, $"Purchase draft · {purchase.Lines.Count} lines");
         purchase = new(); showPurchaseForm = false; await SavePurchaseCoreAsync(); await RefreshOperationsAsync(); ShowQueue(); message = "Purchase draft saved on device and queued for confirmation.";
     });
-    private Task SelectOrderAsync(ChangeEventArgs args)
-        => Guid.TryParse(args.Value?.ToString(), out Guid orderId) ? OpenOrderAsync(orderId) : Task.CompletedTask;
+    // Whether the person went back to the list from an open count.
+    private bool listDeliveries;
+    // A page that swaps the list for a count starts at its top, however far down the list was.
+    private bool toTop;
+    private void ListDeliveries() { listDeliveries = true; toTop = true; }
+    private bool ShowDeliveries => listDeliveries || receiving.PurchaseOrderId == Guid.Empty;
+    private string? SupplierFor(OfflineOrder order) => snapshot?.Suppliers.FirstOrDefault(supplier => supplier.Id == order.SupplierId)?.Name;
 
     /// <summary>Opens an order's count. Opening the one already open, or coming back to one started earlier, keeps what was counted.</summary>
     private Task OpenOrderAsync(Guid orderId) => RunAsync("Opening cached order…", async () =>
     {
-        if (orderId == Guid.Empty || orderId == receiving.PurchaseOrderId) return;
+        if (orderId == Guid.Empty) return;
+        listDeliveries = false; toTop = true;
+        if (orderId == receiving.PurchaseOrderId) return;
         SwitchTo(receiving.SetAside.FirstOrDefault(count => count.PurchaseOrderId == orderId) ?? NewCount(orderId));
         await SaveReceivingCoreAsync();
     });
@@ -1166,6 +1162,7 @@ else
         }
         else if (started != receiving) SwitchTo(started);
 
+        listDeliveries = false; toTop = true;
         await SaveReceivingCoreAsync();
         Navigation.NavigateTo("receiving");
         message = "Fix the count, then queue it again.";
@@ -1270,10 +1267,10 @@ else
     private BarcodeCamera? purchaseScanner, receivingScanner;
     private ReceivingWorkingLine? detailLine;
 
-    private void OpenReceivingScan(ReceivingWorkingLine line)
+    private void OpenReceivingScan()
     {
         scanMessage = null;
-        receivingScanner?.Open(line.Name);
+        receivingScanner?.Open("Count what arrived");
     }
 
     private void OpenReceivingDetail(ReceivingWorkingLine line)

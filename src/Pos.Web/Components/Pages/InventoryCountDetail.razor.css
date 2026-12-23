@@ -55,25 +55,23 @@
 .cnt-sheet-head p { max-width:60ch; }
 .cnt-sheet-head .cs-btn { flex:none; }
 
-/* What the last scan did. The standing advice moved into the disclosure. */
+/* What the last scan did. */
 .cnt-scan-note { display:flex; align-items:center; gap:8px; margin:0 24px 12px; padding:10px 12px; border-radius:8px; background:#edf5ef; color:#1b634b; font-size:.78rem; font-weight:600; }
 .cnt-scan-note ::deep svg { width:16px; height:16px; flex:none; }
 
-.cnt-howto { margin:0 24px 16px; border:1px solid #e6ede3; border-radius:9px; background:#f8faf7; }
-.cnt-howto summary { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 12px; color:#1b634b; font-size:.76rem; font-weight:700; list-style:none; cursor:pointer; }
-.cnt-howto summary::-webkit-details-marker { display:none; }
-.cnt-howto summary::before { content:"i"; display:grid; place-items:center; width:18px; height:18px; flex:none; border-radius:50%; background:#dcebe1; font:800 .72rem/1 'DM Sans',sans-serif; }
-.cnt-howto summary::after { content:"⌄"; margin-left:auto; color:#73817b; }
-.cnt-howto[open] summary::after { content:"⌃"; }
-.cnt-howto ul { margin:0; padding:0 16px 12px 38px; color:#61766a; font-size:.74rem; line-height:1.65; }
-
 /* The finders sit inside the card's own margins instead of running to its edge. */
 .sheet-toolbar { margin:0; padding:0 24px 16px; }
+/* Beside the summary column, the finders and Scan follow the counter down the
+   sheet. Narrower screens have the bar at the bottom instead. */
+@media(min-width:1101px) {
+    .cs-main .cs-card { overflow:clip; }
+    .sheet-toolbar { position:sticky; top:64px; z-index:5; padding-top:12px; background:#fff; }
+    .cnt-sheet-head { padding-bottom:4px; }
+}
 .sheet-filter { height:38px; }
 
-/* Rows at ledger height: product, the system figure, the count, its effect,
-   and a single scan button. */
-.cs-table-head, .cs-row { grid-template-columns:minmax(0,1fr) 52px 120px 104px 40px; gap:12px; align-items:center; }
+/* Rows at ledger height: product, the system figure, the count and its effect. */
+.cs-table-head, .cs-row { grid-template-columns:minmax(0,1fr) 52px 120px 104px; gap:12px; align-items:center; }
 .cs-row { min-height:0; padding:13px 24px; }
 .cs-product { padding-top:0; }
 .cs-name { line-height:1.4; }
@@ -83,9 +81,6 @@
 .cs-qty-cell { display:grid; justify-items:start; gap:2px; }
 .cs-text-btn { margin-top:2px; padding:2px 0; }
 .cs-derived { margin-top:3px; }
-.cs-actions { padding-top:0; justify-items:end; }
-.cs-actions .cs-row-scan { width:40px; height:40px; min-height:0; padding:0; justify-content:center; border-radius:9px; }
-.cs-actions .cs-row-scan ::deep svg { width:18px; height:18px; }
 
 /* Commit bar for phones and tablets; see the markup for why. */
 .cnt-dock { display:none; }
@@ -95,11 +90,12 @@
 .cs-dlg.reason-editor .reason-actions { flex-wrap:wrap; }
 
 @media(max-width:1100px) {
+    .sheet-scan { display:none; }
     .cnt-dock { position:sticky; bottom:16px; z-index:30; display:flex; align-items:center; gap:10px; margin-top:16px; padding:10px 10px 10px 16px; border:1px solid #d6e0d9; border-radius:14px; background:rgba(255,255,255,.97); box-shadow:0 14px 34px -14px rgba(21,60,43,.38); }
     .cnt-dock-status { display:grid; gap:1px; min-width:0; margin-right:auto; }
     .cnt-dock-status strong { color:#17382d; font-size:.84rem; font-variant-numeric:tabular-nums; }
     .cnt-dock-status span { overflow:hidden; color:#73817b; font-size:.72rem; text-overflow:ellipsis; white-space:nowrap; }
-    .cnt-dock .cs-btn { min-height:44px; padding-inline:16px; font-size:.82rem; }
+    .cnt-dock .cs-btn { min-height:48px; padding-inline:16px; font-size:.86rem; }
     .cnt-dock .cs-btn ::deep svg { width:16px; height:16px; }
 }
 
@@ -108,20 +104,23 @@
     .cnt-dock { bottom:calc(78px + env(safe-area-inset-bottom)); }
 }
 
-/* Phones: a line is two rows. Name and scan on top; then the system figure,
+/* Phones: a line is two rows. The name on top; then the system figure,
    the count and its effect side by side, so a sheet scrolls at a few lines a
    screen instead of one. */
 @media(max-width:780px) {
-    .cnt-sheet-head { flex-direction:column; align-items:stretch; padding-inline:16px; }
-    .cnt-sheet-head .cs-btn { width:100%; min-height:44px; }
-    .cnt-scan-note, .cnt-howto { margin-inline:16px; }
-    .sheet-toolbar { padding-inline:16px; }
-    .sheet-search, .sheet-category { flex:0 0 auto; }
+    .cnt-sheet-head { align-items:center; padding:12px 16px; }
+    .cnt-sheet-head .cs-btn { min-height:44px; padding-inline:12px; }
+    .cnt-scan-note { margin-inline:16px; }
+    /* Search and category share a line, and the filters slide sideways, so the
+       first product is near the top of the screen. */
+    .sheet-toolbar { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:8px; padding:0 16px 10px; }
+    .sheet-search input, .sheet-category select { height:44px; }
+    .sheet-filters { grid-column:1/-1; flex-wrap:nowrap; margin-inline:-16px; padding-inline:16px; overflow-x:auto; scrollbar-width:none; }
+    .sheet-filters::-webkit-scrollbar { display:none; }
+    .sheet-filter { flex:none; height:44px; padding-inline:12px; }
 
-    .cs-row { grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"prod prod scan" "sys qty var"; gap:10px 14px; padding:14px 16px; }
+    .cs-row { grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"prod prod prod" "sys qty var"; gap:10px 14px; padding:14px 16px; }
     .cs-row > .cs-product { grid-area:prod; padding-right:0; }
-    .cs-actions { grid-area:scan; display:block; padding:0; border:0; }
-    .cs-actions .cs-row-scan { width:44px; height:44px; min-height:44px; border:1px solid #d6e5da; background:#edf5ef; }
     .cs-due-cell { grid-area:sys; position:static; display:grid; gap:4px; align-self:start; }
     .cnt-label { display:block; color:#73817b; font-size:.72rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
     .cs-qty-cell { grid-area:qty; align-self:start; }

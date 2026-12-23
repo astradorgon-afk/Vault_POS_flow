@@ -496,10 +496,10 @@ public sealed partial class InventoryCountDetail : IDisposable
 
     private CameraScanner? scanner;
 
-    private void OpenScan(PosInventoryCountLineView line)
+    private void OpenScan()
     {
         scanNote = null;
-        scanner?.Open($"{ProductDisplayName(line.ProductId)} · {ProductSku(line.ProductId) ?? $"Line {line.LineNo}"}");
+        scanner?.Open("Count by scanning");
     }
 
     private string RowClass(PosInventoryCountLineView line)

@@ -272,12 +272,12 @@ else
     {
         <section class="dashboard-section system-watch" aria-labelledby="sync-title">
             <div class="section-heading">
-                <div><span class="eyebrow">System health</span><h2 id="sync-title">@syncFailures.Count sync failure@(syncFailures.Count == 1 ? "" : "s") need review</h2></div>
+                <div><span class="eyebrow">System health</span><h2 id="sync-title">@syncFailures.Count sync failure@(syncFailures.Count == 1 ? " needs" : "s need") review</h2></div>
                 <a class="text-link" href="sync/failures">Review failures <AppIcon Name="arrow" /></a>
             </div>
             @foreach (PosSyncFailure failure in syncFailures.Take(3))
             {
-                <div class="sync-preview"><div><strong>@failure.ErrorCode</strong><small>@failure.ErrorMessage</small></div><span>@failure.Status</span></div>
+                <div class="sync-preview"><strong>@(string.IsNullOrWhiteSpace(failure.ErrorMessage) ? failure.ErrorCode : failure.ErrorMessage)</strong><span>@failure.Status</span></div>
             }
         </section>
     }

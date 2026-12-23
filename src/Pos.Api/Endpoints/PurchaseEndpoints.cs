@@ -404,8 +404,8 @@ public static class PurchaseEndpoints
         return TypedResults.Ok(await WithOutstandingAsync(context, orders, cancellationToken).ConfigureAwait(false));
     }
 
-    // What the supplier still owes on orders that stopped short: partly
-    // received, or closed before everything good arrived. Refused units
+    // What the supplier still owes: everything on an order just sent, the rest
+    // of one partly received, or what a closed one never got. Refused units
     // (damaged, wrong item, expired) do not count as delivered.
     private static async Task<List<PurchaseOrderSummary>> WithOutstandingAsync(
         PosDbContext context,
@@ -413,7 +413,7 @@ public static class PurchaseEndpoints
         CancellationToken cancellationToken)
     {
         PurchaseOrderId[] ids = [.. orders
-            .Where(o => o.Status is nameof(PurchaseOrderStatus.PartiallyReceived) or nameof(PurchaseOrderStatus.Closed))
+            .Where(o => o.Status is nameof(PurchaseOrderStatus.Ordered) or nameof(PurchaseOrderStatus.PartiallyReceived) or nameof(PurchaseOrderStatus.Closed))
             .Select(o => new PurchaseOrderId(o.Id))];
         if (ids.Length == 0)
         {

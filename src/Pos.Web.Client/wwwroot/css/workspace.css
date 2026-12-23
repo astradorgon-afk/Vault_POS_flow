@@ -75,8 +75,11 @@
 }
 @media(max-width:650px) {
     .receiving-head { align-items:flex-start; flex-direction:column; }
-    .receiving-row { flex-wrap:wrap; }
-    .receiving-state { margin-left:50px; }
+    .receiving-row { display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:4px 12px; min-height:0; padding:12px 14px; }
+    .receiving-row-mark { grid-row:1 / span 2; }
+    .receiving-row-main { grid-column:2; }
+    .receiving-state { grid-column:2; justify-self:start; }
+    .receiving-row-arrow { grid-column:3; grid-row:1 / span 2; }
     .readiness-panel { align-items:stretch; flex-direction:column; }
     .top-actions { gap:7px; }
     .top-actions .operator { display:none; }

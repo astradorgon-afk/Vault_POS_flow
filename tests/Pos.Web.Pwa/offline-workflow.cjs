@@ -204,7 +204,9 @@ async function expectAvailable(page, quantity) {
     if (sequences.length !== 3 || new Set(sequences).size !== 3)
       throw new Error(`Two tabs did not allocate distinct sequences: ${sequences}`);
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Goods receiving' }).click();
-    await page.getByLabel(/^Order/).selectOption(orderId);
+    const orderRow = number => page.locator('.receiving-row', { hasText: number });
+    const allDeliveries = page.getByRole('button', { name: 'All deliveries' });
+    await orderRow('PO-PILOT').click();
     await page.getByLabel('Barcode', { exact: true }).fill('5901234123457');
     await page.getByRole('button', { name: 'Count one', exact: true }).click();
     await page.getByLabel('Barcode', { exact: true }).fill('UNKNOWN-QUARANTINE');
@@ -227,10 +229,19 @@ async function expectAvailable(page, quantity) {
     if (await page.getByRole('article', { name: 'Test done' }).count())
       throw new Error('A product that fully arrived is still listed.');
     // Opening the same order again, or another one and back, keeps the count.
-    const orderRow = number => page.locator('.receiving-row', { hasText: number });
+    await allDeliveries.click();
     await orderRow('PO-PILOT').click();
+    await allDeliveries.click();
+    // However far down the list an order is, its count opens at the top.
+    const desktop = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 420 });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    if (!await page.evaluate(() => window.scrollY)) throw new Error('The list was too short to check scrolling.');
     await orderRow('PO-OTHER').click();
     await page.getByLabel('Arrived quantity for Other rice', { exact: true }).waitFor();
+    await page.waitForFunction(() => window.scrollY === 0);
+    await page.setViewportSize(desktop);
+    await allDeliveries.click();
     if (!/Count started/.test(await orderRow('PO-PILOT').innerText()))
       throw new Error('The order does not show that a count was started.');
     await orderRow('PO-PILOT').click();

@@ -122,13 +122,13 @@ else
     }
 
     @* Picking and receiving both wear the goods-receiving count sheet: a table
-       of rows with a stepper, a per-row scan, and a footer carrying the running
+       of rows with a stepper, one Scan button that stays on screen, and a footer carrying the running
        total next to the button that commits it. The page already has a sticky
        side column for the timeline, so the total sits in a footer strip rather
        than a second narrow column. *@
     @if (ShowPick)
     {
-        <section class="cs-sheet">
+        <section class="cs-sheet cs-table--lean">
             <div class="cs-card">
                 <div class="cs-card-head">
                     <div>
@@ -137,7 +137,8 @@ else
                     <span class="cs-count">@PickedLines of @pickRows.Count</span>
                 </div>
 
-                <div class="cs-toolbar">
+                <div class="cs-toolbar is-pinned">
+                    <button type="button" class="cs-btn cs-primary" data-opens-scanner disabled="@acting" @onclick="OpenScan"><AppIcon Name="camera" /> Scan</button>
                     <button type="button" class="cs-btn" disabled="@acting" @onclick="PickAllRequested">
                         <AppIcon Name="check" /> Pick all
                     </button>
@@ -146,7 +147,7 @@ else
                 <ScanTarget OnScan="OnScannedAsync" />
 
                 <div class="cs-table-head" aria-hidden="true">
-                    <span>Product</span><span>Left</span><span>Picking now</span><span>Already picked</span><span>Actions</span>
+                    <span>Product</span><span>Left</span><span>Picking now</span><span>Already picked</span>
                 </div>
 
                 <div class="cs-rows">
@@ -182,13 +183,6 @@ else
                                 <span class="cs-second-label">Already picked</span>
                                 <strong>@Quantity(row.Picked)</strong>
                                 <div class="cs-derived @(row.Picked + row.Quantity >= row.Requested ? "is-up" : "is-flat")">@Quantity(row.Picked + row.Quantity) of @Quantity(row.Requested)</div>
-                            </div>
-
-                            <div class="cs-actions">
-                                <button type="button" class="cs-row-scan" data-opens-scanner @onclick="() => scanner?.Open(row.ProductName)"
-                                        aria-label="Scan barcode for @row.ProductName">
-                                    <AppIcon Name="camera" /> Scan
-                                </button>
                             </div>
                         </article>
                     }
@@ -251,7 +245,7 @@ else
 
     @if (ShowReceive)
     {
-        <section class="cs-sheet">
+        <section class="cs-sheet cs-table--lean">
             <div class="cs-card">
                 <div class="cs-card-head">
                     <div>
@@ -260,7 +254,8 @@ else
                     <span class="cs-count">@ReceivedLines of @receiveRows.Count</span>
                 </div>
 
-                <div class="cs-toolbar">
+                <div class="cs-toolbar is-pinned">
+                    <button type="button" class="cs-btn cs-primary" data-opens-scanner disabled="@acting" @onclick="OpenScan"><AppIcon Name="camera" /> Scan</button>
                     <button type="button" class="cs-btn" disabled="@acting" @onclick="ReceiveAllAwaiting">
                         <AppIcon Name="check" /> All good
                     </button>
@@ -269,7 +264,7 @@ else
                 <ScanTarget OnScan="OnScannedAsync" Enabled="@(!ShowPick)" />
 
                 <div class="cs-table-head" aria-hidden="true">
-                    <span>Product</span><span>Due</span><span>Good</span><span>Damaged</span><span>Actions</span>
+                    <span>Product</span><span>Due</span><span>Good</span><span>Damaged</span>
                 </div>
 
                 <div class="cs-rows">
@@ -311,13 +306,6 @@ else
                                     </span>
                                 </label>
                                 <div class="cs-derived @(row.Damaged > 0m ? "is-down" : "is-flat")">@Quantity(row.Received + row.Damaged) arrived in total</div>
-                            </div>
-
-                            <div class="cs-actions">
-                                <button type="button" class="cs-row-scan" data-opens-scanner @onclick="() => scanner?.Open(row.ProductName)"
-                                        aria-label="Scan barcode for @row.ProductName">
-                                    <AppIcon Name="camera" /> Scan
-                                </button>
                             </div>
                         </article>
                     }
@@ -510,6 +498,12 @@ else
     // Lines counted by scanning in this visit; each scan adds one unit.
     private readonly Dictionary<int, decimal> scanned = [];
     private ScanLine? scanQueue;
+
+    private void OpenScan()
+    {
+        message = null;
+        scanner?.Open(ShowPick ? "Pick by scanning" : "Count what arrived");
+    }
 
     private Task OnScannedAsync(Pos.Shared.Scanning.BarcodeScan scan)
     {

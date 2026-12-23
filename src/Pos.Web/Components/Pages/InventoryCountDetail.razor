@@ -84,8 +84,15 @@ else
         <div class="cs-main">
             <section class="cs-card">
                 <div class="cs-card-head cnt-sheet-head">
-                    <div>
+                    <div class="title-line">
                         <h2>Count sheet</h2>
+                        @if (IsCounting && CanCount)
+                        {
+                            <HelpTip Topic="How counting works">
+                                Enter what is physically on the shelf, or 0 when there is none. Each scan adds one unit to that product's line.
+                                Variance is counted − system: a shortfall writes stock off when the count is approved, so recount anything you are unsure of.
+                            </HelpTip>
+                        }
                     </div>
                     @if (IsCounting && CanCount)
                     {
@@ -97,19 +104,10 @@ else
 
                 @if (IsCounting && CanCount)
                 {
-                    @* Only real feedback earns a line here; the standing advice folds away. *@
                     @if (scanNote is not null)
                     {
                         <p class="cnt-scan-note" role="status"><AppIcon Name="camera" /> @scanNote</p>
                     }
-                    <details class="cnt-howto">
-                        <summary>How counting works</summary>
-                        <ul>
-                            <li>Counted is what is physically on the shelf, not the difference. Enter 0 when none was found.</li>
-                            <li>Scan with the camera button on a line, or with a handheld scanner: click outside any field, then scan. Each scan adds one unit to that product's line.</li>
-                            <li>Variance is counted − system. A shortfall writes stock off when the count is approved, so recount anything you are unsure of.</li>
-                        </ul>
-                    </details>
 
                     @* A wedge scanner types wherever focus is, so it needs no row. *@
                     <ScanTarget OnScan="OnScannedAsync" Enabled="@(!busy)" />
@@ -119,6 +117,10 @@ else
                 @* On a full physical the sheet runs to hundreds of lines. Finding one
                    product, or just what is left to do, is the whole job. *@
                 <section class="sheet-toolbar" aria-label="Find lines">
+                    @if (IsCounting && CanCount)
+                    {
+                        <button type="button" class="cs-btn cs-primary sheet-scan" data-opens-scanner disabled="@busy" @onclick="OpenScan"><AppIcon Name="camera" /> Scan</button>
+                    }
                     <label class="sheet-search">
                         <span class="sheet-sr">Search this sheet</span>
                         <input type="search" @bind="SearchText" @bind:event="oninput" placeholder="Search product or SKU…" />
@@ -149,7 +151,7 @@ else
                 </section>
 
                 <div class="cs-table-head" aria-hidden="true">
-                    <span>Product</span><span>System</span><span>Counted</span><span>Variance</span><span></span>
+                    <span>Product</span><span>System</span><span>Counted</span><span>Variance</span>
                 </div>
 
                 <div class="cs-rows" aria-live="polite">
@@ -218,15 +220,6 @@ else
                                     <div class="cs-derived @VarianceBand(sheet.Value(line))">@(sheet.Value(line) is { } value ? Money(value) : "not counted")</div>
                                 </div>
 
-                                <div class="cs-actions">
-                                    @if (IsCounting && CanCount)
-                                    {
-                                        <button type="button" class="cs-row-scan" data-opens-scanner @onclick="() => OpenScan(line)" title="Scan barcode"
-                                                aria-label="Scan barcode for @ProductDisplayName(line.ProductId)">
-                                            <AppIcon Name="camera" />
-                                        </button>
-                                    }
-                                </div>
                             </article>
                         }
                     }
@@ -350,8 +343,16 @@ else
             </div>
             @if (IsCounting && CanCount)
             {
-                <button type="button" class="cs-btn @(sheet.HasUnsavedChanges ? "cs-primary" : null)" @onclick="SaveCountsAsync" disabled="@(busy || !sheet.HasUnsavedChanges)">@(busy ? "Saving…" : "Save")</button>
-                <button type="button" class="cs-btn @(sheet.HasUnsavedChanges ? null : "cs-primary")" @onclick="SubmitAsync" disabled="@(busy || !sheet.IsComplete)">Submit</button>
+                @* Only the next step shows here; the summary keeps every button. *@
+                @if (sheet.HasUnsavedChanges)
+                {
+                    <button type="button" class="cs-btn" @onclick="SaveCountsAsync" disabled="@busy">@(busy ? "Saving…" : "Save")</button>
+                }
+                else if (sheet.IsComplete)
+                {
+                    <button type="button" class="cs-btn" @onclick="SubmitAsync" disabled="@busy">Submit</button>
+                }
+                <button type="button" class="cs-btn cs-primary" data-opens-scanner disabled="@busy" @onclick="OpenScan"><AppIcon Name="camera" /> Scan</button>
             }
             else
             {

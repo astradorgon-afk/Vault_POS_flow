@@ -578,6 +578,15 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
         completed.GetProperty("status").GetString().Should().Be("FullyReceived");
     }
 
+    private static async Task<decimal> ListedOutstandingAsync(HttpClient client, string token, Guid orderId)
+    {
+        using HttpResponseMessage listed = await GetAsync(client, "/api/v1/purchasing/orders?limit=200", token);
+        using JsonDocument list = JsonDocument.Parse(await listed.Content.ReadAsStringAsync());
+        return list.RootElement.EnumerateArray()
+            .Single(o => o.GetProperty("id").GetGuid() == orderId)
+            .GetProperty("outstandingQuantity").GetDecimal();
+    }
+
     [Fact]
     public async Task DamagedUnits_LeaveTheOrderIncomplete_UntilReplacementsArrive()
     {
@@ -592,6 +601,7 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
         Guid orderId = await CreateOrderAsync(client, receiver, seed, quantity: 10m, unitCost: 100m);
         await SendOrderAsync(client, receiver, approver, orderId);
         Guid lineId = await LineIdAsync(client, receiver, orderId);
+        (await ListedOutstandingAsync(client, receiver, orderId)).Should().Be(10m, "nothing has arrived yet");
 
         // All ten counted, three of them refused as damaged.
         using HttpResponseMessage delivered = await PostAsJsonAsync(
@@ -611,11 +621,7 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
         afterDamage.GetProperty("status").GetString().Should().Be("PartiallyReceived", "refused units do not fill the order");
         afterDamage.GetProperty("lines")[0].GetProperty("productName").GetString().Should().NotBeNullOrWhiteSpace();
 
-        using HttpResponseMessage listed = await GetAsync(client, "/api/v1/purchasing/orders?limit=200", receiver);
-        using JsonDocument list = JsonDocument.Parse(await listed.Content.ReadAsStringAsync());
-        list.RootElement.EnumerateArray()
-            .Single(o => o.GetProperty("id").GetGuid() == orderId)
-            .GetProperty("outstandingQuantity").GetDecimal().Should().Be(3m);
+        (await ListedOutstandingAsync(client, receiver, orderId)).Should().Be(3m);
 
         // The replacements complete it.
         using HttpResponseMessage replacement = await PostAsJsonAsync(

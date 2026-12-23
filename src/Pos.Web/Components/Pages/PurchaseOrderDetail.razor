@@ -122,14 +122,14 @@ else if (order is { } o)
                     <div class="po-alert">You raised this order. Unless it is within your self-approval limit, someone else has to approve it.</div>
                 }
                 <div class="qr-table-wrap">
-                    <table class="qr-table po-lines rt-stack">
+                    <table class="qr-table po-lines rt-stack po-review">
                         <thead><tr><th>Checked</th><th>#</th><th>Product</th><th class="num">Quantity</th><th class="num">Unit cost</th><th class="num">Line total</th></tr></thead>
                         <tbody>
                             @foreach (PosPurchaseOrderLine line in o.Lines)
                             {
                                 bool ok = reviewed.Contains(line.Id);
                                 <tr class="@(ok ? "po-ok" : null)" @onclick="() => ToggleReviewed(line.Id)">
-                                    <td data-label="Checked"><input type="checkbox" checked="@ok" aria-label="Checked line @line.LineNo" @onclick:stopPropagation="true" @onchange="() => ToggleReviewed(line.Id)" /></td>
+                                    <td data-label="Checked"><input type="checkbox" checked="@ok" aria-label="@($"Checked line {line.LineNo}, {line.ProductName ?? "product"}")" @onclick:stopPropagation="true" @onchange="() => ToggleReviewed(line.Id)" /></td>
                                     <td class="rt-hide-sm">@line.LineNo</td>
                                     <td class="rt-primary"><strong>@(line.ProductName ?? "Product")</strong><small>@line.ProductSku</small></td>
                                     <td class="num" data-label="Quantity">@PurchasingText.Quantity(line.OrderedQuantity) @UnitName(line.UnitOfMeasureId)</td>

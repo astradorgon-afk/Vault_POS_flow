@@ -89,6 +89,7 @@ public sealed class OfflineOrder
     public Guid Id { get; set; }
     public string? Number { get; set; }
     public string Status { get; set; } = string.Empty;
+    public Guid SupplierId { get; set; }
     public Guid DestinationLocationId { get; set; }
     public List<OfflineOrderLine> Lines { get; set; } = [];
 }

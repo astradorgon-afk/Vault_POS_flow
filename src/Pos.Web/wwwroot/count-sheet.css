@@ -42,6 +42,9 @@
 .cs-count{padding:4px 10px;border-radius:20px;background:#f0f4f0;color:#73817b;font-size:.72rem}
 
 .cs-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 24px 20px}
+/* Scan stays under the top bar while the rows scroll past. */
+.cs-card:has(>.cs-toolbar.is-pinned){overflow:clip}
+.cs-toolbar.is-pinned{position:sticky;top:64px;z-index:5;justify-content:flex-start;padding-block:10px;border-bottom:1px solid #e2e9e4;background:#fff}
 .cs-scan-hint{display:flex;align-items:center;gap:8px;color:#73817b;font-size:.72rem;line-height:1.5}
 .cs-scan-hint svg{width:17px;height:17px;flex:none}
 .cs-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:9px 14px;border:1px solid #d6e0d9;border-radius:7px;background:#fff;color:#1b634b;font-size:.76rem;font-weight:600;white-space:nowrap;cursor:pointer;transition:background .15s}
@@ -64,6 +67,7 @@
 /* Screens with nothing to put in the actions column drop it rather than leave
    a ragged gap down the right of every row. */
 .cs-table--lean .cs-table-head,.cs-table--lean .cs-row{grid-template-columns:minmax(160px,1fr) 70px 118px 104px}
+.cs-table--lean .cs-row{min-height:0}
 .cs-row.is-hit{background:#f4faf5}
 
 .cs-product{min-width:0;padding-top:3px}
@@ -104,13 +108,6 @@
 .cs-derived.is-flat{color:#73817b}
 .cs-derived.is-flat::before{background:#b8c3ba}
 
-.cs-actions{display:grid;gap:7px;padding-top:4px;min-width:0}
-.cs-actions button{display:flex;align-items:center;gap:6px;min-height:26px;padding:2px 0;border:0;background:none;color:#5d7364;font-size:.72rem;white-space:nowrap;text-align:left;cursor:pointer}
-.cs-actions button:hover{color:#17382d}
-.cs-actions button:disabled{opacity:.45;cursor:not-allowed}
-.cs-actions svg{width:14px;height:14px;flex:none}
-.cs-actions .cs-row-scan{justify-content:center;padding:6px 7px;min-height:34px;border:1px solid #d6e5da;border-radius:6px;background:#edf5ef;color:#1b634b;font-weight:600}
-.cs-actions .cs-row-scan:hover{background:#e0eee3}
 
 .cs-helper{display:flex;align-items:center;gap:8px;padding:14px 24px;border-top:1px solid #e2e9e4;background:#fbfcfa;color:#73817b;font-size:.72rem;line-height:1.6}
 .cs-helper svg{width:14px;height:14px;flex:none}
@@ -197,6 +194,8 @@
     .cs-help,.cs-note{margin-inline:20px}
     .cs-toolbar{flex-wrap:wrap;gap:10px}
     .cs-toolbar .cs-btn{min-height:44px;flex:1 1 140px}
+    .cs-toolbar.is-pinned{top:calc(56px + env(safe-area-inset-top))}
+    .cs-toolbar.is-pinned .cs-btn{min-height:48px}
 
     /* The header cannot label columns that no longer sit in columns, so each
        cell carries its own label on a phone. */
@@ -215,11 +214,6 @@
     .cs-second-input input{height:48px;font-size:1rem}
     .cs-text-btn{min-height:36px;font-size:.72rem}
     .cs-derived{margin-top:10px;font-size:.72rem;white-space:normal}
-    /* Row actions become real targets once they are the only way in. */
-    .cs-actions{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:12px;border-top:1px solid #e2e9e4}
-    .cs-actions button{justify-content:center;min-height:44px;padding:7px 8px;border:1px solid #e2e9e4;border-radius:6px;background:#fafcf9;font-size:.72rem;white-space:normal}
-    .cs-actions button:hover{background:#edf5ef}
-    .cs-actions .cs-row-scan{grid-column:1/-1;min-height:46px;font-size:.78rem}
 
     .cs-pager{padding-inline:20px}
     .cs-pager-steps{flex:1 1 100%;justify-content:space-between}
@@ -245,14 +239,12 @@
     .cs-due-cell{top:20px;right:16px}
 }
 
-/* Beside a side column a sheet can be narrower than its five columns, so the
-   row actions take their own line instead of running out of the card. */
+/* Beside a side column a sheet can be narrower than its five columns, so it
+   drops the last one instead of running out of the card. */
 .cs-card:has(>.cs-rows){container-type:inline-size}
 @media(min-width:781px){
     @container (max-width:660px){
         .cs-table-head,.cs-row{grid-template-columns:minmax(160px,1fr) 46px 118px 104px}
-        .cs-table-head>:nth-child(5){display:none}
-        .cs-actions{grid-column:1/-1}
     }
 }
 
