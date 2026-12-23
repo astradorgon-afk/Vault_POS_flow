@@ -1,3 +1,4 @@
+using System.Globalization;
 using Pos.Domain.Common;
 
 namespace Pos.Domain.Transfers;
@@ -157,6 +158,23 @@ public static class TransferErrors
     public static Error BatchProductMismatch(int lineNo) => Error.Validation(
         "transfer.batch_product_mismatch",
         $"Line {lineNo} names a lot that belongs to a different product.");
+
+    /// <summary>An allocation names a lot that is past its expiry date.</summary>
+    public static Error LotExpired(string productName, string lotNumber, DateOnly expiresOn) => Error.Conflict(
+        "transfer.lot_expired",
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"{productName}: lot {lotNumber} expired on {expiresOn:d MMM yyyy}. Pick a lot that is still in date."));
+
+    /// <summary>
+    /// A lot was in date when it was picked and expired before dispatch. A pick
+    /// is recorded once, so the way forward is a new transfer.
+    /// </summary>
+    public static Error PickedLotExpired(string productName, string lotNumber, DateOnly expiresOn) => Error.Conflict(
+        "transfer.picked_lot_expired",
+        string.Create(
+            CultureInfo.InvariantCulture,
+            $"{productName}: picked lot {lotNumber} expired on {expiresOn:d MMM yyyy}. Abandon this transfer and request it again."));
 
     /// <summary>Not enough eligible stock exists to cover an allocation.</summary>
     public static Error StockUnavailable(int lineNo, decimal quantity) => Error.Conflict(

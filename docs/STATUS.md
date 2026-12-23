@@ -283,7 +283,8 @@ costing, negative-stock policy, idempotency by event id.
 - **Picking and FEFO:** `Pick` validates source scope, per-line totals, and skips
   the FEFO guard for non-transit-tracked products. For tracked products a pick
   that leaves an earlier-expiring lot untouched is refused
-  (`transfer.pick_skips_earlier_expiry`). Allocation cost is captured from the
+  (`transfer.pick_skips_earlier_expiry`). Expired lots can be neither picked nor
+  dispatched. Allocation cost is captured from the
   batch's unit cost at pick time.
 - **Ledger:** dispatch posts the balanced `Available@src −q ⇄ InTransit@src +q`
   group (per allocation, batch-aware) under `TransferDispatch`; cancel-dispatch

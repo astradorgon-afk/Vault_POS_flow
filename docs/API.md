@@ -376,7 +376,10 @@ Drafts share the blank number; the transfer number is allocated only on
 dispatch (TRF-…, so a failed dispatch never burns a sequence) and the receipt
 number only on receive (TRC-…). Picking is FEFO for transit-tracked products:
 a pick that skips a still-available earlier lot is rejected
-(`transfer.pick_skips_earlier_expiry`). Dispatch posts the balanced
+(`transfer.pick_skips_earlier_expiry`). Lots past expiry on the source's own
+date are left out: naming one is refused `409 transfer.lot_expired`, and a lot
+that expires between pick and dispatch blocks the dispatch with
+`409 transfer.picked_lot_expired`. Dispatch posts the balanced
 `Available@source −q ⇄ InTransit@source +q` group; cancel-dispatch reverses it
 against the same shipment number and requires a reason plus an approver. Receiving
 posts the balanced `InTransit@source −q ⇄ Available@dest +q` group per allocation

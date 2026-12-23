@@ -21,11 +21,21 @@ internal static class RestockWarehouseGuard
            RestockOwnerGuard.IsOwner(user);
 }
 
+/// <summary>Whether a lot may still leave a location, judged on that location's own day.</summary>
+internal static class LotExpiry
+{
+    /// <summary>A lot is good through the end of its expiry date.</summary>
+    /// <param name="expiresOn">The lot's expiry date, if it has one.</param>
+    /// <param name="today">Today at the source location.</param>
+    /// <returns>True when the date has passed.</returns>
+    public static bool IsPast(DateOnly? expiresOn, DateOnly today) => expiresOn < today;
+}
+
 /// <summary>
 /// Handles <see cref="PickTransferCommand"/>. Validates the requested
 /// allocations against the available buckets at the source: batch-tracked
-/// products must name real lots of this product, no allocation may exceed the
-/// stock its lot actually has, and the picked lots must form a prefix of
+/// products must name real lots of this product that are still in date at the
+/// source, no allocation may exceed the stock its lot actually has, and the picked lots must form a prefix of
 /// first-expiry-first-out order. Unit costs are snapshotted here from master
 /// data, never accepted from the caller.
 /// </summary>
@@ -55,6 +65,20 @@ public sealed class PickTransferCommandHandler(
             return Result<TransferOrderId>.Failure(RestockWarehouseGuard.SourceRequired);
         }
 
+        TransferLocationInfo? source = await transfers
+            .GetLocationInfoAsync(transfer.SourceLocationId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (source is null)
+        {
+            return Result<TransferOrderId>.Failure(TransferErrors.SourceLocationUnknown(transfer.SourceLocationId));
+        }
+
+        if (source.TimeZoneId is null)
+        {
+            return Result<TransferOrderId>.Failure(TransferErrors.SourceTimeZoneMissing(transfer.SourceLocationId));
+        }
+
         ProductId[] productIds = [.. transfer.Lines.Select(l => l.ProductId).Distinct()];
 
         Dictionary<ProductId, Product> productById = (await transfers
@@ -82,7 +106,18 @@ public sealed class PickTransferCommandHandler(
             .GetPickableStockAsync(transfer.SourceLocationId, productIds, cancellationToken)
             .ConfigureAwait(false);
 
-        List<Error> validationErrors = EnforcePickability(transfer, command, productById, batchById, buckets);
+        // Expired lots stay in available stock until the sweep moves them, so
+        // they are left out here: otherwise first-expiry-first-out would demand
+        // that they go first.
+        DateOnly today = clock.BusinessDateFor(source.TimeZoneId);
+
+        List<Error> validationErrors = EnforcePickability(
+            transfer,
+            command,
+            productById,
+            batchById,
+            [.. buckets.Where(b => !LotExpiry.IsPast(b.ExpiresOn, today))],
+            today);
 
         if (validationErrors.Count > 0)
         {
@@ -113,7 +148,8 @@ public sealed class PickTransferCommandHandler(
         PickTransferCommand command,
         Dictionary<ProductId, Product> productById,
         Dictionary<BatchId, Batch> batchById,
-        IReadOnlyList<PickableStockItem> buckets)
+        IReadOnlyList<PickableStockItem> buckets,
+        DateOnly today)
     {
         List<Error> errors = [];
 
@@ -134,6 +170,7 @@ public sealed class PickTransferCommandHandler(
             }
 
             decimal totalRequested = group.Sum(a => a.Quantity);
+            bool namesExpiredLot = false;
 
             foreach (TransferPickRequestItem allocation in group)
             {
@@ -165,6 +202,13 @@ public sealed class PickTransferCommandHandler(
                         continue;
                     }
 
+                    if (batch.ExpiresOn is { } expiresOn && LotExpiry.IsPast(expiresOn, today))
+                    {
+                        errors.Add(TransferErrors.LotExpired(product.Name, batch.LotNumber, expiresOn));
+                        namesExpiredLot = true;
+                        continue;
+                    }
+
                     if (!pickable.TryGetValue((product.Id, batchKey), out PickableStockItem? bucket)
                         || bucket.AvailableQuantity < allocation.Quantity)
                     {
@@ -178,7 +222,7 @@ public sealed class PickTransferCommandHandler(
                 }
             }
 
-            if (!product.TracksBatches)
+            if (!product.TracksBatches || namesExpiredLot)
             {
                 continue;
             }
@@ -366,6 +410,16 @@ public sealed class DispatchTransferCommandHandler(
             .GetProductsAsync(productIds, cancellationToken)
             .ConfigureAwait(false)).ToDictionary(p => p.Id);
 
+        DateOnly businessDate = clock.BusinessDateFor(source.TimeZoneId);
+
+        List<Error> expired = await FindExpiredLotsAsync(transfer, productById, businessDate, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (expired.Count > 0)
+        {
+            return Result<TransferOrderId>.Failure(expired);
+        }
+
         MovementGroupSpec group = new(
             EventId: EventId.New(),
             MovementType: InventoryMovementType.TransferDispatch,
@@ -379,13 +433,40 @@ public sealed class DispatchTransferCommandHandler(
                 currentUser.DeviceId,
                 currentUser.CorrelationId),
             OccurredAtUtc: clock.UtcNow,
-            BusinessDate: clock.BusinessDateFor(source.TimeZoneId));
+            BusinessDate: businessDate);
 
         Result<PostedMovementGroup> posted = await ledger.PostAsync(group, cancellationToken).ConfigureAwait(false);
 
         return posted.IsSuccess
             ? Result<TransferOrderId>.Success(transfer.Id)
             : Result<TransferOrderId>.Failure(NameTheShortfall(posted.Errors, productById));
+    }
+
+    /// <summary>Finds picked lots that expired while the transfer waited to leave.</summary>
+    private async Task<List<Error>> FindExpiredLotsAsync(
+        Transfer transfer,
+        Dictionary<ProductId, Product> productById,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        BatchId[] lotIds = [.. transfer.Allocations.Select(a => a.BatchId).OfType<BatchId>().Distinct()];
+
+        IReadOnlyList<Batch> lots = await transfers
+            .GetBatchesAsync(lotIds, cancellationToken)
+            .ConfigureAwait(false);
+
+        List<Error> errors = [];
+
+        foreach (Batch lot in lots)
+        {
+            if (lot.ExpiresOn is { } expiresOn && LotExpiry.IsPast(expiresOn, today))
+            {
+                errors.Add(TransferErrors.PickedLotExpired(
+                    productById[lot.ProductId].Name, lot.LotNumber, expiresOn));
+            }
+        }
+
+        return errors;
     }
 
     /// <summary>

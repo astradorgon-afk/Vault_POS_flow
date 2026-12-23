@@ -30,6 +30,10 @@ public sealed class TransferEndpointTests(PosApiFactory factory)
     // in parallel.
     private static long _barcodeSequence = 7400000000000;
 
+    /// <summary>Today where the test locations trade, which is what expiry is judged on.</summary>
+    private static DateOnly StoreToday => DateOnly.FromDateTime(
+        TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila")).DateTime);
+
     [Fact]
     public async Task StoreRestock_RequiresOwnerDecision_ThenWarehouseDispatchAndStoreReceipt()
     {
@@ -350,8 +354,9 @@ public sealed class TransferEndpointTests(PosApiFactory factory)
 
         // Two available lots of the same batch-tracked product: the earlier one
         // expires first and must be fully exhausted before the later is touched.
-        DateOnly earlier = new(2026, 11, 1);
-        DateOnly later = new(2027, 1, 1);
+        // The earlier lot expires today, which is still a day it may leave on.
+        DateOnly earlier = StoreToday;
+        DateOnly later = StoreToday.AddDays(60);
         BatchId batchEarlier = await SeedBatchAsync(batchedSeed, "LOT-E", expiresOn: earlier, unitCost: 100m, quantity: 5m);
         BatchId batchLater = await SeedBatchAsync(batchedSeed, "LOT-L", expiresOn: later, unitCost: 120m, quantity: 5m);
 
@@ -893,6 +898,72 @@ public sealed class TransferEndpointTests(PosApiFactory factory)
             },
             approver);
         overpick.IsSuccessStatusCode.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Transfer_ExpiredLots_CannotBePicked_OrDispatched()
+    {
+        Seed seed = await SeedAsync("xlot");
+        await factory.CreateUserAsync("xlot-requester", Roles.MainInventoryManager, tier: ApprovalTier.Unlimited);
+        await factory.CreateUserAsync("xlot-approver", Roles.MainInventoryManager, tier: ApprovalTier.Unlimited);
+        using HttpClient client = factory.CreateClient();
+        string requester = await SignInAsync(client, "xlot-requester");
+        string approver = await SignInAsync(client, "xlot-approver");
+
+        string barcode = Interlocked.Increment(ref _barcodeSequence).ToString(CultureInfo.InvariantCulture);
+        ProductId batched = await factory.CreateProductAsync(
+            $"XB-{seed.Suffix}", $"Dated {seed.Suffix}", barcode, tracksBatches: true, tracksExpiry: true);
+        Seed dated = seed with { Product = batched };
+
+        // Yesterday's lot is still counted as available: the sweep that moves it
+        // to Expired only runs every few hours.
+        BatchId expired = await SeedBatchAsync(dated, "LOT-OUT", StoreToday.AddDays(-1), unitCost: 100m, quantity: 5m);
+        BatchId good = await SeedBatchAsync(dated, "LOT-IN", StoreToday.AddDays(30), unitCost: 120m, quantity: 5m);
+
+        Guid transferId = await CreateTransferAsync(client, requester, dated, quantity: 3m);
+        await RequestThroughApprovalAsync(client, requester, approver, transferId);
+
+        Task<HttpResponseMessage> PickAsync(BatchId lot) => PostAsJsonAsync(
+            client,
+            FormattableString.Invariant($"/api/v1/transfers/{transferId}/pick"),
+            new { allocations = new object[] { new { lineNo = 1, batchId = lot.Value, quantity = 3m } } },
+            approver);
+
+        using HttpResponseMessage refused = await PickAsync(expired);
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict, await refused.Content.ReadAsStringAsync());
+        (await ReadErrorCodeAsync(refused)).Should().Be("transfer.lot_expired");
+
+        // The expired lot no longer counts as the earlier one to clear first.
+        using HttpResponseMessage picked = await PickAsync(good);
+        picked.StatusCode.Should().Be(HttpStatusCode.OK, await picked.Content.ReadAsStringAsync());
+        using HttpResponseMessage ready = await PostAsync(
+            client, FormattableString.Invariant($"/api/v1/transfers/{transferId}/ready"), approver);
+        ready.StatusCode.Should().Be(HttpStatusCode.OK, await ready.Content.ReadAsStringAsync());
+
+        // The picked lot runs out of date before the truck leaves.
+        DateOnly? yesterday = StoreToday.AddDays(-1);
+        (await factory.WithServiceAsync(context => context.Batches
+            .Where(b => b.Id == good)
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.ExpiresOn, yesterday)))).Should().Be(1);
+
+        using HttpResponseMessage blocked = await PostAsync(
+            client, FormattableString.Invariant($"/api/v1/transfers/{transferId}/dispatch"), approver);
+        blocked.StatusCode.Should().Be(HttpStatusCode.Conflict, await blocked.Content.ReadAsStringAsync());
+        (await ReadErrorCodeAsync(blocked)).Should().Be("transfer.picked_lot_expired");
+
+        // Nothing moved, no number was used, and the transfer can still be abandoned.
+        TransferDbo held = await TransferDboAsync(transferId);
+        held.Status.Should().Be(TransferStatus.Ready);
+        held.Number.Should().BeEmpty();
+        (await BalanceAsync(seed.Warehouse, batched, good, InventoryState.Available)).Should().Be(5m);
+        (await BalanceAsync(seed.Warehouse, batched, good, InventoryState.InTransit)).Should().Be(0m);
+
+        using HttpResponseMessage abandoned = await PostAsJsonAsync(
+            client,
+            FormattableString.Invariant($"/api/v1/transfers/{transferId}/cancel"),
+            new { reason = "The lot expired before it left." },
+            approver);
+        abandoned.StatusCode.Should().Be(HttpStatusCode.OK, await abandoned.Content.ReadAsStringAsync());
     }
 
     private async Task<Seed> SeedAsync(string suffix)
