@@ -362,6 +362,7 @@ POST   /api/v1/transfers/{id}/submit                 transfer.request
 POST   /api/v1/transfers/{id}/review                 transfer.approve
 POST   /api/v1/transfers/{id}/approve                transfer.approve
 POST   /api/v1/transfers/{id}/reject                 transfer.approve
+GET    /api/v1/transfers/{id}/pick-lots              transfer.pick      in-date lots per lot-tracked line, in pick order
 POST   /api/v1/transfers/{id}/pick                   transfer.pick      (source scope)
 POST   /api/v1/transfers/{id}/ready                  transfer.pick
 POST   /api/v1/transfers/{id}/dispatch               transfer.dispatch  -> LEDGER

@@ -157,6 +157,23 @@ else
                             <div class="cs-product">
                                 <div class="cs-name">@row.ProductName</div>
                                 <div class="cs-sku">Requested @Quantity(row.Requested)</div>
+                                @if (row.Lots is { } lots)
+                                {
+                                    @if (PickLimit(row) < row.Requested - row.Picked)
+                                    {
+                                        <div class="cs-flag is-warn">@(lots.Count == 0 ? "None in date here" : $"Only {Quantity(PickLimit(row))} in date here")</div>
+                                    }
+                                    <ul class="cs-lots" aria-label="Lots to take">
+                                        @if (row.Quantity <= 0m && lots.Count > 0)
+                                        {
+                                            <li>First: lot <strong>@lots[0].LotNumber</strong>@LotExpiryText(lots[0])</li>
+                                        }
+                                        @foreach ((PosPickLot lot, decimal take) in PickLots.Split(row.Quantity, lots))
+                                        {
+                                            <li>Take @Quantity(take) from lot <strong>@lot.LotNumber</strong>@LotExpiryText(lot)</li>
+                                        }
+                                    </ul>
+                                }
                                 @if (scanned.ContainsKey(row.LineNo))
                                 {
                                     <div class="cs-flag">Counted by scan</div>
@@ -169,14 +186,14 @@ else
                                 <div class="cs-stepper">
                                     <button type="button" aria-label="One fewer @row.ProductName"
                                             disabled="@(row.Quantity <= 0m)" @onclick="() => StepPick(row, -1m)">−</button>
-                                    <input type="number" min="0" max="@(row.Requested - row.Picked)" step="1" inputmode="numeric"
+                                    <input type="number" min="0" max="@PickLimit(row)" step="1" inputmode="numeric"
                                            aria-label="Picked quantity for @row.ProductName"
                                            value="@row.Quantity" @onchange="e => OnPickQuantityChanged(row, e)" />
                                     <button type="button" aria-label="One more @row.ProductName"
-                                            disabled="@(row.Quantity >= row.Requested - row.Picked)" @onclick="() => StepPick(row, 1m)">+</button>
+                                            disabled="@(row.Quantity >= PickLimit(row))" @onclick="() => StepPick(row, 1m)">+</button>
                                 </div>
-                                <button type="button" class="cs-text-btn" disabled="@(row.Quantity == row.Requested - row.Picked)"
-                                        @onclick="() => SetPick(row, row.Requested - row.Picked)">Pick all @Quantity(row.Requested - row.Picked)</button>
+                                <button type="button" class="cs-text-btn" disabled="@(row.Quantity == PickLimit(row))"
+                                        @onclick="() => SetPick(row, PickLimit(row))">Pick all @Quantity(PickLimit(row))</button>
                             </div>
 
                             <div class="cs-second-cell">
@@ -477,7 +494,9 @@ else
 
 @code {
     private sealed record ApprovalRow(int LineNo, string ProductName, decimal Requested, decimal Approved);
-    private sealed record PickRow(int LineNo, string ProductName, decimal Requested, decimal Picked, decimal Quantity);
+    /// <summary>One line to pick. Lots is null for products that are not tracked by lot.</summary>
+    private sealed record PickRow(
+        int LineNo, string ProductName, decimal Requested, decimal Picked, decimal Quantity, IReadOnlyList<PosPickLot>? Lots = null);
     private sealed record ReceiveRow(
         int LineNo,
         Guid? BatchId,
@@ -538,9 +557,11 @@ else
             if (ShowPick && pickRows.FindIndex(r => r.LineNo == line.LineNo) is var pick and >= 0)
             {
                 decimal count = pickRows[pick].Quantity + 1m;
-                if (count > pickRows[pick].Requested - pickRows[pick].Picked)
+                if (count > PickLimit(pickRows[pick]))
                 {
-                    message = $"{product.Name}: the remaining request has already been counted.";
+                    message = count > pickRows[pick].Requested - pickRows[pick].Picked
+                        ? $"{product.Name}: the remaining request has already been counted."
+                        : $"{product.Name}: only {Quantity(PickLimit(pickRows[pick]))} in date here.";
                     return;
                 }
 
@@ -800,6 +821,7 @@ else
             loading = false;
 
             BuildPickRows();
+            await LoadPickLotsAsync();
             BuildApprovalRows();
             BuildReceiveRows();
             await LoadCustodyAsync();
@@ -835,6 +857,39 @@ else
                 0m));
         }
     }
+
+    /// <summary>
+    /// Reads which lots the lines come from. Counts already entered stay, held
+    /// down to what is still in date.
+    /// </summary>
+    private async Task LoadPickLotsAsync()
+    {
+        if (!ShowPick)
+        {
+            return;
+        }
+
+        ApiResult<List<PosTransferPickLots>> response = await Api.GetTransferPickLotsAsync(TransferId, CancellationToken.None);
+        if (response is not { IsSuccess: true, Value: { } lines })
+        {
+            message = $"The lots to pick could not be loaded: {response.Error}";
+            return;
+        }
+
+        for (int index = 0; index < pickRows.Count; index++)
+        {
+            PickRow row = pickRows[index] with
+            {
+                Lots = lines.FirstOrDefault(line => line.LineNo == pickRows[index].LineNo)?.Lots,
+            };
+            pickRows[index] = row with { Quantity = Math.Min(row.Quantity, PickLimit(row)) };
+        }
+    }
+
+    private static decimal PickLimit(PickRow row) => PickLots.Limit(row.Requested - row.Picked, row.Lots);
+
+    private static string LotExpiryText(PosPickLot lot)
+        => lot.ExpiresOn is { } day ? $" · expires {day.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}" : string.Empty;
 
     private void BuildApprovalRows()
     {
@@ -910,7 +965,7 @@ else
         int index = pickRows.IndexOf(row);
         if (index >= 0)
         {
-            pickRows[index] = pickRows[index] with { Quantity = Math.Clamp(quantity, 0m, row.Requested - row.Picked) };
+            pickRows[index] = pickRows[index] with { Quantity = Math.Clamp(quantity, 0m, PickLimit(row)) };
         }
     }
 
@@ -922,7 +977,7 @@ else
         for (int index = 0; index < pickRows.Count; index++)
         {
             PickRow row = pickRows[index];
-            pickRows[index] = row with { Quantity = row.Requested - row.Picked };
+            pickRows[index] = row with { Quantity = PickLimit(row) };
         }
     }
 
@@ -954,7 +1009,7 @@ else
     private void OnPickQuantityChanged(PickRow row, Microsoft.AspNetCore.Components.ChangeEventArgs e)
     {
         decimal quantity = decimal.TryParse(e.Value?.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal value)
-            ? Math.Clamp(value, 0m, row.Requested - row.Picked)
+            ? Math.Clamp(value, 0m, PickLimit(row))
             : 0m;
         int index = pickRows.IndexOf(row);
         if (index >= 0)
@@ -1079,7 +1134,7 @@ else
         [
             .. pickRows
                 .Where(row => row.Quantity > 0m)
-                .Select(row => new PosTransferPickLine(null, row.LineNo, row.Quantity)),
+                .SelectMany(row => PickLots.ToRequest(row.LineNo, row.Quantity, row.Lots)),
         ];
 
         ApiResult<PosReference> response = await Api.PickTransferAsync(
@@ -1088,6 +1143,8 @@ else
             CancellationToken.None);
         if (!response.IsSuccess)
         {
+            // The shelf may have changed since the lots were read.
+            await LoadPickLotsAsync();
             return response.Error;
         }
 

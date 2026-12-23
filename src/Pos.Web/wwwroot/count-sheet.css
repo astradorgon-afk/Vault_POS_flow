@@ -75,6 +75,7 @@
 .cs-sku{margin-top:4px;color:#5d6864;font-size:.8rem}
 .cs-flag{display:inline-block;margin-top:5px;color:#1b634b;font-size:.8rem}
 .cs-flag.is-warn{color:#86662a}
+.cs-lots{margin:5px 0 0;padding:0;list-style:none;color:#3f4a46;font-size:.85rem;line-height:1.5;overflow-wrap:anywhere}
 
 .cs-due-cell{padding-top:7px}
 .cs-due{display:inline-block;padding:3px 10px;border-radius:5px;background:#edf5ef;font-size:.8rem;font-weight:600;font-variant-numeric:tabular-nums}

@@ -21,16 +21,6 @@ internal static class RestockWarehouseGuard
            RestockOwnerGuard.IsOwner(user);
 }
 
-/// <summary>Whether a lot may still leave a location, judged on that location's own day.</summary>
-internal static class LotExpiry
-{
-    /// <summary>A lot is good through the end of its expiry date.</summary>
-    /// <param name="expiresOn">The lot's expiry date, if it has one.</param>
-    /// <param name="today">Today at the source location.</param>
-    /// <returns>True when the date has passed.</returns>
-    public static bool IsPast(DateOnly? expiresOn, DateOnly today) => expiresOn < today;
-}
-
 /// <summary>
 /// Handles <see cref="PickTransferCommand"/>. Validates the requested
 /// allocations against the available buckets at the source: batch-tracked
@@ -116,7 +106,7 @@ public sealed class PickTransferCommandHandler(
             command,
             productById,
             batchById,
-            [.. buckets.Where(b => !LotExpiry.IsPast(b.ExpiresOn, today))],
+            PickOrder.InDate(buckets, today),
             today);
 
         if (validationErrors.Count > 0)
@@ -202,7 +192,7 @@ public sealed class PickTransferCommandHandler(
                         continue;
                     }
 
-                    if (batch.ExpiresOn is { } expiresOn && LotExpiry.IsPast(expiresOn, today))
+                    if (batch.ExpiresOn is { } expiresOn && PickOrder.IsExpired(expiresOn, today))
                     {
                         errors.Add(TransferErrors.LotExpired(product.Name, batch.LotNumber, expiresOn));
                         namesExpiredLot = true;
@@ -232,8 +222,6 @@ public sealed class PickTransferCommandHandler(
             // deviation means an earlier lot was skipped.
             List<PickableStockItem> productBuckets = buckets
                 .Where(b => b.ProductId == line.ProductId)
-                .OrderBy(b => b.ExpiresOn ?? DateOnly.MaxValue)
-                .ThenBy(b => b.BatchKey.Value)
                 .ToList();
 
             Result<IReadOnlyList<AllocatedSlice>> canonical = FefoBatches.Allocate(
@@ -459,7 +447,7 @@ public sealed class DispatchTransferCommandHandler(
 
         foreach (Batch lot in lots)
         {
-            if (lot.ExpiresOn is { } expiresOn && LotExpiry.IsPast(expiresOn, today))
+            if (lot.ExpiresOn is { } expiresOn && PickOrder.IsExpired(expiresOn, today))
             {
                 errors.Add(TransferErrors.PickedLotExpired(
                     productById[lot.ProductId].Name, lot.LotNumber, expiresOn));

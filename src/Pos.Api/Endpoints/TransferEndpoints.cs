@@ -234,6 +234,18 @@ public sealed record TransferAllocationView(
     public string? LotNumber { get; init; }
 }
 
+/// <summary>The lots one transfer line may be picked from. Only lines tracked by lot are listed.</summary>
+/// <param name="LineNo">The transfer line.</param>
+/// <param name="Lots">In-date lots in the order they must leave; empty when none are left.</param>
+public sealed record TransferPickLotsView(int LineNo, IReadOnlyList<TransferPickLotView> Lots);
+
+/// <summary>One lot that may be picked.</summary>
+/// <param name="BatchId">The lot to name on the pick.</param>
+/// <param name="LotNumber">The lot number printed on the pack.</param>
+/// <param name="ExpiresOn">The expiry date, when it has one.</param>
+/// <param name="Available">The units on the shelf at the source.</param>
+public sealed record TransferPickLotView(Guid BatchId, string LotNumber, DateOnly? ExpiresOn, decimal Available);
+
 /// <summary>Transfer order endpoints.</summary>
 public static class TransferEndpoints
 {
@@ -373,6 +385,14 @@ public static class TransferEndpoints
             })
             .WithName("GetTransfer")
             .WithSummary("Gets one transfer with its lines, allocations and arrival state.");
+
+        group.MapGet("/{id:guid}/pick-lots", GetTransferPickLotsAsync)
+            .WithMetadata(new RequirePermissionAttribute(Permissions.Transfer.Pick)
+            {
+                Scope = ScopeSource.None,
+            })
+            .WithName("GetTransferPickLots")
+            .WithSummary("Lists the in-date lots to pick from, first to go first.");
 
         group.MapGet("/{id:guid}/custody", GetTransferCustodyAsync)
             .WithMetadata(new RequirePermissionAttribute(Permissions.Transfer.View)
@@ -907,6 +927,71 @@ public static class TransferEndpoints
             lines);
 
         return TypedResults.Ok(detail);
+    }
+
+    private static async Task<IResult> GetTransferPickLotsAsync(
+        PosDbContext context,
+        ITransferRepository transfers,
+        DatabasePermissionEvaluator evaluator,
+        Guid id,
+        ICurrentUser currentUser,
+        ISystemClock clock,
+        CancellationToken cancellationToken)
+    {
+        TransferOrderId transferId = new(id);
+
+        Transfer? transfer = await context.Transfers
+            .AsNoTracking()
+            .Include(t => t.Lines)
+            .FirstOrDefaultAsync(t => t.Id == transferId, cancellationToken)
+            .ConfigureAwait(false);
+
+        UserAuthorization authorization = await evaluator
+            .GetAuthorizationAsync(currentUser.UserId ?? UserId.Empty, cancellationToken)
+            .ConfigureAwait(false);
+
+        // Scoped like the detail, and just as quiet about what it hides.
+        if (transfer is null
+            || (!authorization.HasAllLocations
+                && !authorization.Locations.Contains(transfer.SourceLocationId)
+                && !authorization.Locations.Contains(transfer.DestinationLocationId)))
+        {
+            return ProblemDetailsMapping.ToProblem(
+                Result.Failure(TransferErrors.TransferUnknown(transferId)),
+                currentUser.CorrelationId.Value);
+        }
+
+        ProductId[] productIds = [.. transfer.Lines.Select(l => l.ProductId).Distinct()];
+
+        HashSet<ProductId> lotTracked = [.. (await transfers
+            .GetProductsAsync(productIds, cancellationToken)
+            .ConfigureAwait(false)).Where(p => p.TracksBatches).Select(p => p.Id)];
+
+        TransferLocationInfo? source = await transfers
+            .GetLocationInfoAsync(transfer.SourceLocationId, cancellationToken)
+            .ConfigureAwait(false);
+
+        IReadOnlyList<PickableStockItem> stock = PickOrder.InDate(
+            await transfers
+                .GetPickableStockAsync(transfer.SourceLocationId, lotTracked, cancellationToken)
+                .ConfigureAwait(false),
+            clock.BusinessDateFor(source?.TimeZoneId ?? string.Empty));
+
+        Dictionary<BatchId, string> lotNumbers = (await transfers
+            .GetBatchesAsync([.. stock.Select(s => s.BatchKey).Distinct()], cancellationToken)
+            .ConfigureAwait(false)).ToDictionary(b => b.Id, b => b.LotNumber);
+
+        List<TransferPickLotsView> lines = [.. transfer.Lines
+            .Where(line => lotTracked.Contains(line.ProductId))
+            .OrderBy(line => line.LineNo)
+            .Select(line => new TransferPickLotsView(
+                line.LineNo,
+                [.. stock
+                    .Where(s => s.ProductId == line.ProductId && lotNumbers.ContainsKey(s.BatchKey))
+                    .Select(s => new TransferPickLotView(
+                        s.BatchKey.Value, lotNumbers[s.BatchKey], s.ExpiresOn, s.AvailableQuantity))]))];
+
+        return TypedResults.Ok(lines);
     }
 
     private static async Task<IResult> InitiateEmergencyTransferAsync(

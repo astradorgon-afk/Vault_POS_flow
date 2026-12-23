@@ -178,6 +178,12 @@ public sealed record PosApproveTransferRequest(
 /// <summary>One picked lot of a transfer.</summary>
 public sealed record PosTransferPickLine(Guid? BatchId, int LineNo, decimal Quantity);
 
+/// <summary>The lots a transfer line may be picked from, first to go first.</summary>
+public sealed record PosTransferPickLots(int LineNo, IReadOnlyList<PosPickLot> Lots);
+
+/// <summary>One in-date lot at the source.</summary>
+public sealed record PosPickLot(Guid BatchId, string LotNumber, DateOnly? ExpiresOn, decimal Available);
+
 /// <summary>The body recording what was picked.</summary>
 public sealed record PosPickTransferRequest(IReadOnlyList<PosTransferPickLine> Allocations);
 

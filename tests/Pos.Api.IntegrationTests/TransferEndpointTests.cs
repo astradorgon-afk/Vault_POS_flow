@@ -929,6 +929,30 @@ public sealed class TransferEndpointTests(PosApiFactory factory)
             new { allocations = new object[] { new { lineNo = 1, batchId = lot.Value, quantity = 3m } } },
             approver);
 
+        // The pick sheet is only offered the lot that is still in date.
+        using (HttpResponseMessage offered = await GetAsync(
+            client, FormattableString.Invariant($"/api/v1/transfers/{transferId}/pick-lots"), approver))
+        {
+            offered.StatusCode.Should().Be(HttpStatusCode.OK, await offered.Content.ReadAsStringAsync());
+            using JsonDocument body = JsonDocument.Parse(await offered.Content.ReadAsStringAsync());
+            JsonElement line = body.RootElement.EnumerateArray().Should().ContainSingle().Subject;
+            JsonElement lot = line.GetProperty("lots").EnumerateArray().Should().ContainSingle().Subject;
+            lot.GetProperty("batchId").GetGuid().Should().Be(good.Value);
+            lot.GetProperty("lotNumber").GetString().Should().Be("LOT-IN");
+            lot.GetProperty("available").GetDecimal().Should().Be(5m);
+        }
+
+        // Someone who handles neither end is told nothing about it.
+        LocationId elsewhere = await factory.CreateLocationAsync("XLOT-X", "Another Store");
+        await factory.CreateUserAsync("xlot-outsider", Roles.StoreManager, locations: [elsewhere]);
+        using (HttpResponseMessage hidden = await GetAsync(
+            client,
+            FormattableString.Invariant($"/api/v1/transfers/{transferId}/pick-lots"),
+            await SignInAsync(client, "xlot-outsider")))
+        {
+            hidden.StatusCode.Should().Be(HttpStatusCode.NotFound, await hidden.Content.ReadAsStringAsync());
+        }
+
         using HttpResponseMessage refused = await PickAsync(expired);
         refused.StatusCode.Should().Be(HttpStatusCode.Conflict, await refused.Content.ReadAsStringAsync());
         (await ReadErrorCodeAsync(refused)).Should().Be("transfer.lot_expired");

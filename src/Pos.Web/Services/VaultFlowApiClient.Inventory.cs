@@ -166,6 +166,13 @@ public sealed partial class VaultFlowApiClient
             new PosTransferReasonRequest(note),
             cancellationToken);
 
+    /// <summary>Lists the in-date lots to pick from, for the lines tracked by lot.</summary>
+    public Task<ApiResult<List<PosTransferPickLots>>> GetTransferPickLotsAsync(
+        Guid transferId, CancellationToken cancellationToken)
+        => GetAsync<List<PosTransferPickLots>>(
+            FormattableString.Invariant($"/api/v1/transfers/{transferId:D}/pick-lots"),
+            cancellationToken);
+
     /// <summary>Records what was picked at the source.</summary>
     public Task<ApiResult<PosReference>> PickTransferAsync(
         Guid transferId, PosPickTransferRequest request, CancellationToken cancellationToken)
