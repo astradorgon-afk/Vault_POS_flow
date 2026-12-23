@@ -112,7 +112,9 @@ Refund amount is capped at the line's net paid amount, discounts included.
 
 ## 5. Expired batch handling
 
-- FEFO never allocates an expired batch.
+- FEFO never allocates an expired batch. A batch can be sold through the end of
+  its expiry date and is expired from midnight after it, on the store's own
+  calendar (its configured time zone), not the UTC one.
 - When the sellable shelf cannot cover a line but expired stock could, the sale is
   refused with `inventory.expired_only` (409) so the terminal can offer the
   exception path; a genuine shortfall stays `inventory.insufficient_stock`.

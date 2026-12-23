@@ -18,6 +18,9 @@ namespace Pos.Infrastructure.Inventory;
 /// state); the expiry date lives on the batch row. Only buckets in the
 /// Available state that have a non-empty batch key and a recorded expiry date
 /// participate — a product that does not track expiry has no bucket to guard.
+/// A lot is past expiry once the location's own calendar day is later than its
+/// expiry date. The UTC day lags behind it (until 8 am in Manila), which would
+/// leave yesterday's lots on sale for the first hours of the morning.
 /// </remarks>
 /// <param name="context">The database context.</param>
 /// <param name="repository">Repository for location-specific expiry facts.</param>
@@ -36,7 +39,7 @@ public sealed class ExpiryService(
         LocationId locationId,
         CancellationToken cancellationToken)
     {
-        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly today = await TodayAtAsync(locationId, cancellationToken).ConfigureAwait(false);
 
         List<ExpiredBatchItem> items = [];
 
@@ -90,7 +93,7 @@ public sealed class ExpiryService(
             .GetExpiryWarningDaysAsync(locationId, cancellationToken)
             .ConfigureAwait(false);
 
-        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly today = await TodayAtAsync(locationId, cancellationToken).ConfigureAwait(false);
         DateOnly horizon = today.AddDays(warningDays);
 
         List<ExpiringBatchSummary> items = [];
@@ -153,7 +156,7 @@ public sealed class ExpiryService(
         ProductId productId,
         CancellationToken cancellationToken)
     {
-        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        DateOnly today = await TodayAtAsync(locationId, cancellationToken).ConfigureAwait(false);
 
         List<InventoryBalance> balances = await context.InventoryBalances
             .AsNoTracking()
@@ -325,6 +328,17 @@ public sealed class ExpiryService(
             totalQuantity,
             totalValue,
             movementGroupIds));
+    }
+
+    /// <summary>Gets today's date on the location's own calendar.</summary>
+    /// <remarks>The clock falls back to the organization's zone when a location has none.</remarks>
+    private async Task<DateOnly> TodayAtAsync(LocationId locationId, CancellationToken cancellationToken)
+    {
+        ExpiryLocationInfo? location = await repository
+            .GetLocationAsync(locationId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return clock.BusinessDateFor(location?.TimeZoneId ?? string.Empty);
     }
 
     private Task<List<Batch>> LoadBatchesAsync(
