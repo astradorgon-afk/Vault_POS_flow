@@ -33,26 +33,33 @@ public sealed class PostgresHostSmokeTests
     [SkippableFact]
     public async Task Host_OnPostgres_SignsIn_NumbersDocuments_AndPostsTheLedger()
     {
-        PostgreSqlContainer container = new PostgreSqlBuilder()
-            .WithImage("postgres:17-alpine")
-            .WithDatabase("vaultflow_host")
-            .WithUsername("vaultflow")
-            .WithPassword("vaultflow-test-only")
-            .Build();
+        PostgreSqlContainer? container = null;
 
         try
         {
+            // Building looks for Docker too, so it fails here without one.
+            container = new PostgreSqlBuilder()
+                .WithImage("postgres:17-alpine")
+                .WithDatabase("vaultflow_host")
+                .WithUsername("vaultflow")
+                .WithPassword("vaultflow-test-only")
+                .Build();
+
             await container.StartAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await container.DisposeAsync();
+            if (container is not null)
+            {
+                await container.DisposeAsync();
+            }
+
             Skip.If(true, "Docker is not available on this machine.");
         }
 
         await using (container)
         {
-            string connectionString = container.GetConnectionString();
+            string connectionString = container!.GetConnectionString();
 
             // The schema exists before the host starts, because start-up seeds the
             // permission catalogue into it.

@@ -698,7 +698,7 @@ select.qr-field{cursor:pointer}
 .po-field em{color:var(--muted);font-style:normal;font-weight:600;margin-left:4px}
 .po-field input,.po-field select,.po-field textarea{min-height:42px;padding:8px 11px;border:1px solid var(--line-strong);border-radius:9px;background:#fff;color:var(--ink);font:inherit;font-weight:600}
 .po-field small{color:var(--muted);font-size:.76rem}
-.po-field input:focus,.po-field select:focus,.po-field textarea:focus,.po-finder input:focus,.po-counts input:focus,.po-lines input:focus{outline:2px solid rgba(36,90,66,.35);border-color:var(--forest-bright)}
+.po-field input:focus,.po-field select:focus,.po-field textarea:focus,.po-finder input:focus,.po-lines input:focus{outline:2px solid rgba(36,90,66,.35);border-color:var(--forest-bright)}
 .po-compose{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
 .po-summary{position:sticky;top:84px;display:grid;gap:12px}
 .po-summary h2{margin:0;font:800 1.05rem 'Manrope'}
@@ -738,20 +738,6 @@ select.qr-field{cursor:pointer}
 .po-meter{position:relative;min-width:170px;padding:10px 14px 14px;border:1px solid var(--line);border-radius:11px;background:#f8faf8;display:grid;overflow:hidden}
 .po-meter strong{font:800 1.2rem 'Manrope'}.po-meter span{color:var(--muted);font-size:.74rem;font-weight:700}
 .po-meter i{position:absolute;left:0;bottom:0;height:4px;background:var(--forest);transition:width .2s}
-.po-receive{display:grid;gap:10px;margin:8px 0 14px}
-.po-receive-line{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;display:grid;gap:10px}
-.po-receive-line.done{border-color:#b7dcc4;background:#f6fbf7}
-.po-receive-line.bad{border-color:#e8b8b3;background:#fffafa}
-.po-receive-what{display:grid;gap:2px}.po-receive-what small{color:var(--muted);font-size:.76rem}.po-receive-what b{color:var(--ink)}
-.po-choice{display:flex;gap:6px;flex-wrap:wrap}
-.po-choice button{min-height:36px;padding:0 12px;border:1px solid var(--line-strong);border-radius:9px;background:#fff;color:var(--ink);font-weight:700;font-size:.8rem;cursor:pointer}
-.po-choice button.on{border-color:var(--forest);background:var(--mint-soft);color:var(--forest)}
-.po-choice button.on.missing{border-color:#d9b35a;background:var(--amber-soft);color:#715416}
-.po-choice button:disabled{opacity:.4;cursor:default}
-.po-counts{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
-.po-counts label{display:grid;gap:4px}.po-counts span{color:#445249;font-size:.72rem;font-weight:800}.po-counts em{color:var(--muted);font-style:normal;font-weight:600}
-.po-counts input{height:38px;padding:0 9px;border:1px solid var(--line-strong);border-radius:8px;font-weight:700}
-.po-problem{color:var(--danger);font-size:.78rem;font-weight:600}
 .po-more{margin-bottom:16px;border:1px solid var(--line);border-radius:12px;background:#fff}
 .po-more summary{padding:12px 16px;color:var(--muted);font-weight:700;font-size:.84rem;cursor:pointer}
 .po-more-body{padding:0 16px 14px}
@@ -799,7 +785,6 @@ select.qr-field{cursor:pointer}
 .password-toggle{position:absolute;top:50%;right:7px;transform:translateY(-50%);width:36px;height:36px;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer;transition:color .15s,background-color .15s}
 .password-toggle:hover{background:var(--mint-soft);color:var(--forest)}
 .password-toggle:focus-visible{outline:2px solid var(--forest);outline-offset:1px}
-.po-scan-hint{margin:0 0 10px!important;padding:8px 12px;border:1px dashed var(--line-strong);border-radius:9px;background:#f8faf8;color:var(--muted);font-size:.82rem!important}
 
 /* Purchase order creation ------------------------------------------------ */
 .po-compose.po-compose-new{grid-template-columns:minmax(0,1fr) minmax(300px,344px);gap:24px}.po-compose-new .po-compose-main{display:grid;gap:16px}
@@ -814,7 +799,7 @@ select.qr-field{cursor:pointer}
 .po-section-heading>div{min-width:0}.po-section-heading h2{margin:1px 0 3px;color:var(--ink);font:700 1.12rem/1.2 'Manrope';letter-spacing:-.02em}.po-section-heading p{margin:0!important;color:var(--muted)!important;font-size:.8rem!important;line-height:1.4}
 .po-section-heading .po-section-label{margin-bottom:4px!important;color:var(--forest-bright)!important;font-size:.72rem!important;font-weight:800;letter-spacing:.13em;text-transform:uppercase}.po-line-count{align-self:center;padding:5px 9px;border-radius:99px;background:var(--paper);color:var(--muted);font-size:.72rem;font-weight:700;white-space:nowrap}
 .po-card-details .po-fields{gap:14px;padding-top:15px;border-top:1px solid var(--line);grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:start}.po-card-details .po-field{min-width:0}.po-card-details .po-field>span,.po-card-details .po-field>label{color:#3e4f45;font-size:.72rem;font-weight:800;letter-spacing:.025em;text-transform:uppercase}.po-card-details .po-field input,.po-card-details .po-field select{box-sizing:border-box;width:100%;min-width:0;min-height:42px;border-radius:9px;font-size:.84rem}.po-card-details .po-field small{padding-left:1px;line-height:1.4}.po-inline-link{justify-self:start;padding:2px 0;border:0;background:none;color:var(--forest-bright);font:700 .75rem 'DM Sans';text-align:left;cursor:pointer}.po-inline-link:hover{text-decoration:underline}.po-date-help details{color:var(--muted);font-size:.75rem}.po-date-help summary,.po-custom-product summary{width:fit-content;color:var(--forest-bright);font-weight:700;cursor:pointer}.po-date-help p{margin:6px 0 0!important;color:var(--muted)!important;font-size:.75rem!important;line-height:1.4}.po-custom-product{margin-top:12px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:#fbfdfb}.po-custom-product summary{font-size:.82rem}.po-custom-product-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:11px;margin-top:12px;align-items:end}.po-custom-product-fields .po-field>span{font-size:.72rem}.po-custom-product-fields input,.po-custom-product-fields select{box-sizing:border-box;width:100%;min-width:0;min-height:39px;padding:7px 9px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:.82rem}.po-custom-product-fields>.po-btn{min-height:39px;align-self:end}
-.po-card-products .po-section-heading{margin-bottom:13px}.po-card-products .po-finder{margin:10px 0}.po-card-products .po-finder input{height:43px;border-radius:9px;font-size:.88rem}.po-card-products .po-scan-hint{padding:9px 11px;border:0;border-radius:9px;background:#edf7f0;color:#45574d;font-size:.78rem!important}.po-empty-lines{min-height:124px;display:grid;place-items:center;padding:20px!important;border-style:solid!important;background:#fff;text-align:center}.po-empty-lines svg{width:105px;height:92px;fill:none;stroke:#233b2e;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.po-empty-lines svg rect{fill:#e9f3ec;stroke:#789381}
+.po-card-products .po-section-heading{margin-bottom:13px}.po-card-products .po-finder{margin:10px 0}.po-card-products .po-finder input{height:43px;border-radius:9px;font-size:.88rem}.po-empty-lines{min-height:124px;display:grid;place-items:center;padding:20px!important;border-style:solid!important;background:#fff;text-align:center}.po-empty-lines svg{width:105px;height:92px;fill:none;stroke:#233b2e;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.po-empty-lines svg rect{fill:#e9f3ec;stroke:#789381}
 .po-compose-new .po-summary{position:sticky;top:84px;margin:0;padding:18px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);box-shadow:none}
 .po-summary-heading{padding-bottom:14px;border-bottom:1px solid var(--line)}.po-summary-heading>span{display:block;margin-bottom:5px;color:var(--muted);font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.po-compose-new .po-summary h2{margin:0;color:var(--ink);font:700 1.18rem/1.16 'Manrope';letter-spacing:-.02em}.po-summary-heading p{margin:6px 0 0;color:var(--ink);font-size:.79rem;line-height:1.4}
 .po-compose-new .po-summary dl{gap:0;padding:10px 0;border-bottom:1px solid var(--line)}.po-compose-new .po-summary dl div{padding:7px 0;align-items:baseline;gap:12px}.po-compose-new .po-summary dt{color:var(--ink);font-size:.78rem}.po-compose-new .po-summary dd{max-width:60%;color:var(--ink);font-size:.78rem;line-height:1.3}

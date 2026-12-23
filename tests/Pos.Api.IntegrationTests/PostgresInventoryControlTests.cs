@@ -32,26 +32,33 @@ public sealed class PostgresInventoryControlTests
     [SkippableFact]
     public async Task AdjustmentAndCounts_PostAndReport_OnPostgres()
     {
-        PostgreSqlContainer container = new PostgreSqlBuilder()
-            .WithImage("postgres:17-alpine")
-            .WithDatabase("vaultflow_control")
-            .WithUsername("vaultflow")
-            .WithPassword("vaultflow-test-only")
-            .Build();
+        PostgreSqlContainer? container = null;
 
         try
         {
+            // Building looks for Docker too, so it fails here without one.
+            container = new PostgreSqlBuilder()
+                .WithImage("postgres:17-alpine")
+                .WithDatabase("vaultflow_control")
+                .WithUsername("vaultflow")
+                .WithPassword("vaultflow-test-only")
+                .Build();
+
             await container.StartAsync();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await container.DisposeAsync();
+            if (container is not null)
+            {
+                await container.DisposeAsync();
+            }
+
             Skip.If(true, "Docker is not available on this machine.");
         }
 
         await using (container)
         {
-            string connectionString = container.GetConnectionString();
+            string connectionString = container!.GetConnectionString();
 
             await using (PosDbContext migrator = new(new DbContextOptionsBuilder<PosDbContext>()
                              .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__migrations_history", PosDbContext.CoreSchema))

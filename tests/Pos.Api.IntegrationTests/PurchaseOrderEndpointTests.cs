@@ -380,6 +380,30 @@ public sealed class PurchaseOrderEndpointTests(PosApiFactory factory)
         (await ReadErrorCodeAsync(response)).Should().Be("purchasing.currency_invalid");
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task OrderLines_SayWhatReceivingThemNeeds(bool tracksExpiry, bool tracksBatches)
+    {
+        string suffix = $"trk{(tracksExpiry ? 1 : 0)}{(tracksBatches ? 1 : 0)}";
+        Seed seed = await SeedAsync(suffix);
+        ProductId tracked = await factory.CreateProductAsync(
+            $"PO-{suffix}-T", $"Tracked {suffix}",
+            Interlocked.Increment(ref _barcodeSequence).ToString(CultureInfo.InvariantCulture),
+            tracksBatches, tracksExpiry);
+        await factory.CreateUserAsync($"po-{suffix}", Roles.MainInventoryManager, tier: ApprovalTier.Unlimited);
+        using HttpClient client = factory.CreateClient();
+        string token = await SignInAsync(client, $"po-{suffix}");
+
+        Guid orderId = await CreateOrderAsync(client, token, seed with { Product = tracked }, quantity: 2m, unitCost: 10m);
+
+        (HttpStatusCode _, JsonElement order) = await GetOrderAsync(client, token, orderId);
+        JsonElement line = order.GetProperty("lines").EnumerateArray().Single();
+        line.GetProperty("tracksExpiry").GetBoolean().Should().Be(tracksExpiry);
+        line.GetProperty("tracksBatches").GetBoolean().Should().Be(tracksBatches);
+    }
+
     private async Task<Seed> SeedAsync(string suffix)
     {
         SupplierId supplier = await factory.CreateSupplierAsync($"SUP-{suffix}", $"Supplier {suffix}");

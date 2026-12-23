@@ -53,7 +53,14 @@ public sealed record PosPurchaseOrderLine(
     decimal UnitCost,
     decimal LineTotal,
     string? ProductSku = null,
-    string? ProductName = null);
+    string? ProductName = null)
+{
+    /// <summary>Whether receiving it needs a lot number.</summary>
+    public bool TracksBatches { get; init; }
+
+    /// <summary>Whether receiving it needs an expiry date.</summary>
+    public bool TracksExpiry { get; init; }
+}
 
 /// <summary>An approval, rejection or cancellation recorded on an order.</summary>
 public sealed record PosPurchaseApproval(

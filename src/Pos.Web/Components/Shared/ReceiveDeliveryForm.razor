@@ -1,0 +1,264 @@
+@* The one form that records a delivery. The purchase order page and the goods
+   receiving page both show it, so every delivery is recorded with the same
+   details whoever counts it. Only the owner sees costs. *@
+@using System.Globalization
+@inject VaultFlowApiClient Api
+@inject UserSession Session
+
+<div class="rd" hidden="@(!Active)">
+    <div class="rd-layout">
+        <section class="rd-card" aria-label="Count this delivery">
+            <header class="rd-head">
+                <h2>Count what arrived
+                    <HelpTip Topic="counting a delivery">
+                        Fill in arrived and damaged for every item. Use 0 when an item is not in this delivery.
+                        Usable is what is left after damaged, wrong and expired units.
+                    </HelpTip>
+                </h2>
+                <span class="rd-count @(DoneCount == lines.Count ? "is-done" : null)" aria-label="@DoneCount of @lines.Count items finished">
+                    <AppIcon Name="check" /> @DoneCount / @lines.Count
+                </span>
+            </header>
+
+            <div class="rd-toolbar">
+                <CameraScanner Enabled="@CanScan" Result="@note" />
+                <button type="button" class="rd-btn" disabled="@(saving || lines.All(line => line.Arrived is not null))" @onclick="RestAllGood">
+                    <AppIcon Name="check" /> Rest arrived, no damage
+                </button>
+                <button type="button" class="rd-btn" disabled="@(saving || lines.All(line => line.Arrived is not null))" @onclick="RestNotHere">
+                    <AppIcon Name="void" /> Rest not here
+                </button>
+                @if (lines.Any(line => line.IsHere && line.Damaged is null))
+                {
+                    <button type="button" class="rd-btn" disabled="@saving" @onclick="NoOtherDamage">
+                        <AppIcon Name="check-circle" /> No other damage
+                    </button>
+                }
+            </div>
+            <ScanTarget OnScan="OnScannedAsync" Enabled="@CanScan" />
+            @if (note is not null)
+            {
+                <p class="rd-note" role="status">@note</p>
+            }
+
+            @if (unordered.Count > 0)
+            {
+                <section class="rd-unordered" aria-label="Goods not on this order">
+                    <h3><AppIcon Name="warning" /> Not on this order</h3>
+                    <p>Hold these in quarantine, or remove them if they were scanned by mistake.</p>
+                    @foreach (UnorderedGood good in unordered)
+                    {
+                        <div class="rd-unordered-line" @key="good">
+                            <div><strong>@(good.ProductName ?? "Not in the catalogue")</strong><small>@good.Barcode</small></div>
+                            <input type="number" min="0" step="any" inputmode="decimal" aria-label="Quantity of @(good.ProductName ?? good.Barcode)"
+                                   value="@Shown(good.Quantity)" @onchange="e => good.Quantity = Math.Max(0m, Read(e) ?? 0m)" />
+                            @if (good.ProductName is null && Session.HasPermission("product.create"))
+                            {
+                                <button type="button" class="rd-btn" @onclick="() => OpenCaptureAsync(good)"><AppIcon Name="plus" /> Add to catalogue</button>
+                            }
+                            <IconButton Icon="trash" Label="@($"Remove {good.ProductName ?? good.Barcode}")" OnClick="() => unordered.Remove(good)" />
+                        </div>
+                    }
+                    @if (unorderedError is not null)
+                    {
+                        <p class="rd-problem" role="alert">@unorderedError</p>
+                    }
+                    @if (CanQuarantine)
+                    {
+                        <button type="button" class="rd-btn primary" disabled="@holding" @onclick="HoldUnorderedAsync">
+                            <AppIcon Name="shield" /> @(holding ? "Holding…" : "Hold in quarantine")
+                        </button>
+                    }
+                    else
+                    {
+                        <p class="rd-problem">Set these aside and tell a manager. Your account cannot hold them in quarantine.</p>
+                    }
+                </section>
+            }
+
+            <div class="rd-table-head" aria-hidden="true">
+                <span>Product</span><span>Due</span><span>Arrived</span><span>Damaged</span><span></span>
+            </div>
+
+            @foreach (DeliveryLine line in lines)
+            {
+                string? problem = line.Problem(Today);
+                bool done = line.IsDone(Today);
+                bool flagged = problem is not null || (line.Missing is not null && (tried || line.Arrived is not null));
+                <article class="rd-row @(done ? "is-done" : flagged ? "is-open" : null)" @key="line.OrderLine.Id" aria-label="@line.Name"
+                         tabindex="-1" @ref="rows[line.OrderLine.Id]">
+                    <div class="rd-product">
+                        <strong>@line.Name</strong>
+                        <small>@line.OrderLine.ProductSku</small>
+                    </div>
+
+                    <div class="rd-due"><span>@PurchasingText.Quantity(line.Due)</span></div>
+
+                    <div class="rd-arrived">
+                        <span class="rd-label">Arrived</span>
+                        <div class="rd-stepper">
+                            <button type="button" aria-label="One fewer @line.Name" disabled="@(saving || !line.IsHere)" @onclick="() => Step(line, -1m)">−</button>
+                            <input type="number" min="0" step="any" inputmode="decimal" required disabled="@saving" aria-label="Arrived, @line.Name"
+                                   value="@Shown(line.Arrived)" @onchange="e => line.SetArrived(Read(e))" />
+                            <button type="button" aria-label="One more @line.Name" disabled="@saving" @onclick="() => Step(line, 1m)">+</button>
+                        </div>
+                    </div>
+
+                    <div class="rd-damaged">
+                        <span class="rd-label">Damaged</span>
+                        <input type="number" min="0" step="any" inputmode="decimal" required disabled="@(saving || !line.IsHere)" aria-label="Damaged, @line.Name"
+                               value="@Shown(line.Damaged)" @onchange="e => line.Damaged = AtLeastZero(Read(e))" />
+                    </div>
+
+                    <div class="rd-quick">
+                        <button type="button" disabled="@saving" @onclick="line.AllGood"><AppIcon Name="check" /> All good</button>
+                        <button type="button" disabled="@saving" @onclick="() => line.SetArrived(0m)"><AppIcon Name="void" /> Not here</button>
+                    </div>
+
+                    @if (line.IsHere)
+                    {
+                        <div class="rd-extra">
+                            @if (line.OrderLine.TracksExpiry)
+                            {
+                                <label>Expiry date<input type="date" required disabled="@saving" @bind="line.ExpiresOn" /></label>
+                            }
+                            @if (line.OrderLine.TracksBatches)
+                            {
+                                <label>Lot number<input type="text" maxlength="64" autocomplete="off" required disabled="@saving" @bind="line.LotNumber" /></label>
+                            }
+                            @if (ShowsCost)
+                            {
+                                <label>Invoice cost<input type="number" min="0" step="any" inputmode="decimal" disabled="@saving"
+                                       value="@Shown(line.UnitCost)" @onchange="e => line.UnitCost = Read(e) ?? line.OrderLine.UnitCost" /></label>
+                            }
+                            <button type="button" class="rd-more @(line.HasDetails ? "is-set" : null)" disabled="@saving" @onclick="() => detailing = line">
+                                <AppIcon Name="edit" /> Issues &amp; dates
+                            </button>
+                            <span class="rd-usable">@PurchasingText.Quantity(line.Usable) usable</span>
+                        </div>
+                    }
+
+                    @if (problem is not null)
+                    {
+                        <p class="rd-hint is-bad" role="alert">@problem
+                            @if (line.ExpiresOn <= Today && line.Refused < line.Arrived)
+                            {
+                                <button type="button" @onclick="line.MarkRestExpired">Mark as expired</button>
+                            }
+                        </p>
+                    }
+                    else if (flagged)
+                    {
+                        <p class="rd-hint">@Capitalised(line.Missing!).</p>
+                    }
+                    @if (line.Over > 0m)
+                    {
+                        <p class="rd-hint">@PurchasingText.Quantity(line.Over) more than ordered. A large excess is held for a decision.</p>
+                    }
+                </article>
+            }
+        </section>
+
+        <aside class="rd-side">
+            <section class="rd-card">
+                <header class="rd-head"><h2>Supplier paperwork</h2><span class="rd-optional">Optional</span></header>
+                <div class="rd-body">
+                    <label class="rd-field">DR number
+                        <input type="text" maxlength="40" autocomplete="off" disabled="@documentsMissing" placeholder="Delivery receipt number" @bind="deliveryReceiptNumber" /></label>
+                    <label class="rd-field">OR number
+                        <input type="text" maxlength="40" autocomplete="off" disabled="@documentsMissing" placeholder="Official receipt number" @bind="officialReceiptNumber" /></label>
+                    <label class="rd-field">Released by supplier
+                        <input type="datetime-local" @bind="releasedAt" /></label>
+                    <label class="rd-check"><input type="checkbox" @bind="documentsMissing" /> No paperwork came with it</label>
+                </div>
+            </section>
+
+            <section class="rd-card">
+                <header class="rd-head"><h2>Summary</h2><span class="rd-date">@Today.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</span></header>
+                <div class="rd-body">
+                    <dl class="rd-totals">
+                        <div><dt>Arrived</dt><dd>@PurchasingText.Quantity(lines.Sum(line => line.Arrived ?? 0m)) of @PurchasingText.Quantity(lines.Sum(line => line.Due))</dd></div>
+                        <div><dt>Damaged, wrong or expired</dt><dd>@PurchasingText.Quantity(lines.Sum(line => line.Refused))</dd></div>
+                        <div class="is-total"><dt>Usable</dt><dd>@PurchasingText.Quantity(lines.Sum(line => line.Usable))</dd></div>
+                    </dl>
+                    @if (SentToday)
+                    {
+                        <p class="rd-note">This order was sent today. Record it only if the goods are already here.</p>
+                    }
+                    <label class="rd-check"><input type="checkbox" disabled="@saving" @bind="confirmed" /> The goods are here and I checked the counts</label>
+                    @if (error is not null)
+                    {
+                        <p class="rd-problem" role="alert">@error</p>
+                    }
+                    <button type="button" class="rd-btn primary rd-submit" disabled="@saving" @onclick="RecordAsync">
+                        <AppIcon Name="check" /> @(saving ? "Recording…" : "Record delivery")
+                    </button>
+                </div>
+            </section>
+        </aside>
+    </div>
+</div>
+
+@* Outside the sized container, so they cover the page and not the form. *@
+@if (capturing is { } unknown)
+{
+    <div class="rd-scrim" @onclick="() => capturing = null"></div>
+    <div class="rd-dialog" role="dialog" aria-modal="true" aria-labelledby="rd-capture-title">
+        <h2 id="rd-capture-title">Add to catalogue</h2>
+        <p><code>@unknown.Barcode</code> Price and tax are set later by the catalogue owner.</p>
+        <label class="rd-field">Product name
+            <input maxlength="128" placeholder="As printed on the carton" @bind="captureName" /></label>
+        <div class="rd-pair">
+            <label class="rd-field">Category
+                <select @bind="captureCategoryId">
+                    <option value="">Select</option>
+                    @foreach (PosCategory category in categories)
+                    {
+                        <option value="@category.Id">@category.Name</option>
+                    }
+                </select>
+            </label>
+            <label class="rd-field">Unit
+                <select @bind="captureUnitId">
+                    <option value="">Select</option>
+                    @foreach (PosUnitOfMeasure unit in units)
+                    {
+                        <option value="@unit.Id">@unit.Name (@unit.Code)</option>
+                    }
+                </select>
+            </label>
+        </div>
+        @if (captureError is not null)
+        {
+            <p class="rd-problem" role="alert">@captureError</p>
+        }
+        <footer>
+            <button type="button" class="rd-btn" @onclick="() => capturing = null">Cancel</button>
+            <button type="button" class="rd-btn primary" disabled="@savingProduct" @onclick="CaptureAsync">@(savingProduct ? "Adding…" : "Add product")</button>
+        </footer>
+    </div>
+}
+else if (detailing is { } line)
+{
+    <div class="rd-scrim" @onclick="() => detailing = null"></div>
+    <div class="rd-dialog" role="dialog" aria-modal="true" aria-labelledby="rd-detail-title">
+        <h2 id="rd-detail-title">Issues &amp; dates</h2>
+        <p>@line.Name · all optional</p>
+        <div class="rd-pair">
+            <label class="rd-field">Wrong item
+                <input type="number" min="0" step="any" inputmode="decimal" value="@Shown(line.WrongItem)" @onchange="e => line.WrongItem = AtLeastZero(Read(e)) ?? 0m" /></label>
+            <label class="rd-field">Expired
+                <input type="number" min="0" step="any" inputmode="decimal" value="@Shown(line.Expired)" @onchange="e => line.Expired = AtLeastZero(Read(e)) ?? 0m" /></label>
+            <label class="rd-field">Made on<input type="date" @bind="line.ManufacturedOn" /></label>
+            @if (!line.OrderLine.TracksExpiry)
+            {
+                <label class="rd-field">Expires on<input type="date" @bind="line.ExpiresOn" /></label>
+            }
+        </div>
+        @if (line.Problem(Today) is { } wrong)
+        {
+            <p class="rd-problem" role="alert">@wrong</p>
+        }
+        <footer><button type="button" class="rd-btn primary" @onclick="() => detailing = null">Done</button></footer>
+    </div>
+}

@@ -76,7 +76,14 @@ public sealed record PurchaseOrderLineSummary(
     decimal UnitCost,
     decimal LineTotal,
     string? ProductSku = null,
-    string? ProductName = null);
+    string? ProductName = null)
+{
+    /// <summary>Whether receiving it needs a lot number.</summary>
+    public bool TracksBatches { get; init; }
+
+    /// <summary>Whether receiving it needs an expiry date.</summary>
+    public bool TracksExpiry { get; init; }
+}
 
 /// <summary>An approval decision recorded against a purchase order.</summary>
 public sealed record PurchaseApprovalSummary(
@@ -528,7 +535,7 @@ public static class PurchaseEndpoints
         Dictionary<Guid, LineProduct> names = await context.Products
             .AsNoTracking()
             .Where(p => productIds.Contains(p.Id))
-            .Select(p => new LineProduct(p.Id.Value, p.Sku.Value, p.Name))
+            .Select(p => new LineProduct(p.Id.Value, p.Sku.Value, p.Name, p.TracksBatches, p.TracksExpiry))
             .ToDictionaryAsync(p => p.Id, cancellationToken)
             .ConfigureAwait(false);
 
@@ -536,12 +543,18 @@ public static class PurchaseEndpoints
         {
             ReceivingTimeZoneId = receivingTimeZone,
             Lines = [.. detail.Lines.Select(line => names.TryGetValue(line.ProductId, out LineProduct? product)
-                ? line with { ProductSku = product.Sku, ProductName = product.Name }
+                ? line with
+                {
+                    ProductSku = product.Sku,
+                    ProductName = product.Name,
+                    TracksBatches = product.TracksBatches,
+                    TracksExpiry = product.TracksExpiry,
+                }
                 : line)],
         });
     }
 
-    private sealed record LineProduct(Guid Id, string Sku, string Name);
+    private sealed record LineProduct(Guid Id, string Sku, string Name, bool TracksBatches, bool TracksExpiry);
 
     private static async Task<IResult> SubmitPurchaseOrderAsync(
         Guid id,
