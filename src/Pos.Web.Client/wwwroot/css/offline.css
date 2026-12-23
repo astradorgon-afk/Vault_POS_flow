@@ -136,6 +136,11 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; accent-color:
 .cs-actions button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fafcf9; color: #52665a; font-size: .76rem; font-weight: 700; white-space: normal; cursor: pointer; }
 .cs-actions button:hover:enabled { border-color: var(--forest-bright); background: var(--mint-soft); color: var(--forest); }
 .cs-actions svg { width: 15px; height: 15px; flex: none; }
+/* The date and lot a tracked product needs, asked for once it is counted. */
+.cs-track { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px 12px; min-width: 0; }
+.cs-track .cs-field { margin: 0 0 6px; }
+.cs-track .cs-flag { grid-column: 1 / -1; margin: 0; }
+.cs-track .cs-text-btn { margin: 0 0 0 6px; padding: 0; text-decoration: underline; }
 .cs-actions .cs-row-scan { grid-column: 1 / -1; border-color: #d6e5da; background: var(--mint-soft); color: var(--forest); font-size: .82rem; }
 
 .cs-helper { display: flex; align-items: flex-start; gap: 9px; padding: 14px 18px; border-top: 1px solid var(--line); background: #fbfcfa; color: var(--muted); font-size: .74rem; line-height: 1.6; }

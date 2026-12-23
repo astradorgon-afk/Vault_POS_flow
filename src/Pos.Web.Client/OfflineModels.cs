@@ -100,6 +100,12 @@ public sealed class OfflineOrderLine
     public string? ProductName { get; set; }
     public string? ProductSku { get; set; }
     public decimal OrderedQuantity { get; set; }
+
+    /// <summary>Whether receiving it needs a lot number. Null in data downloaded before the server said.</summary>
+    public bool? TracksBatches { get; set; }
+
+    /// <summary>Whether receiving it needs an expiry date. Null in data downloaded before the server said.</summary>
+    public bool? TracksExpiry { get; set; }
     public decimal UnitCost { get; set; }
 }
 

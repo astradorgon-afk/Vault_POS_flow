@@ -318,9 +318,32 @@ else
                                                 <AppIcon Name="camera" /> Scan barcode
                                             </button>
                                             <button type="button" @onclick="() => OpenReceivingDetail(line)">
-                                                <AppIcon Name="warning" /> Issue, lot &amp; cost
+                                                <AppIcon Name="warning" /> Issue &amp; cost
                                             </button>
                                         </div>
+
+                                        @if (line.QuantityReceived > 0m && (NeedsExpiry(line) || NeedsLot(line) || ProblemFor(line) is not null))
+                                        {
+                                            <div class="cs-track">
+                                                @if (NeedsExpiry(line))
+                                                {
+                                                    <label class="cs-field">Expiry date<input type="date" required aria-label="Expiry date for @line.Name" @bind="line.ExpiresOn" @bind:after="SaveReceivingCoreAsync" /></label>
+                                                }
+                                                @if (NeedsLot(line))
+                                                {
+                                                    <label class="cs-field">Lot number<input maxlength="64" autocomplete="off" required aria-label="Lot number for @line.Name" placeholder="As printed" @bind="line.LotNumber" @bind:after="SaveReceivingCoreAsync" /></label>
+                                                }
+                                                @if (ProblemFor(line) is { } problem)
+                                                {
+                                                    <p class="cs-flag is-warn" role="status">@problem
+                                                        @if (HasPassedDate(line))
+                                                        {
+                                                            <button type="button" class="cs-text-btn" @onclick="() => MarkRestExpiredAsync(line)">Mark as expired</button>
+                                                        }
+                                                    </p>
+                                                }
+                                            </div>
+                                        }
                                     </article>
                                 }
                             </div>
@@ -382,6 +405,7 @@ else
                                     <div style="width:@ReceivingPercent%"></div>
                                 </div>
 
+                                @if (ReceivingProblem is { } unfinished) { <p class="cs-flag is-warn" role="status">@unfinished</p> }
                                 <button type="button" class="cs-btn cs-primary cs-submit" disabled="@busy" @onclick="QueueReceivingAsync">
                                     <AppIcon Name="check" /> @(busy ? "Queueing…" : "Queue receiving count")
                                 </button>
@@ -398,13 +422,22 @@ else
             {
                 <div class="cs-dlg-scrim" @onclick="CloseReceivingDialogs"></div>
                 <div class="cs-dlg" role="dialog" aria-modal="true" aria-labelledby="pwa-detail-title">
-                    <h2 id="pwa-detail-title">Issue, lot &amp; cost</h2>
+                    <h2 id="pwa-detail-title">Issue &amp; cost</h2>
                     <p class="cs-dlg-product">@detailing.Name</p>
                     <p class="cs-dlg-lead">Anything recorded here comes off the usable count and is reviewed when the delivery reaches the server.</p>
                     <label class="cs-field">Wrong item<input type="number" min="0" step="0.001" @bind="detailing.QuantityWrongItem" /></label>
                     <label class="cs-field">Expired<input type="number" min="0" step="0.001" @bind="detailing.QuantityExpired" /></label>
                     <label class="cs-field">Unit cost<input type="number" min="0" step="0.01" @bind="detailing.UnitCost" /></label>
-                    <label class="cs-field">Lot number<input maxlength="40" @bind="detailing.LotNumber" placeholder="As printed" /></label>
+                    @* Downloaded before the server said what each product needs:
+                       offer both, since the server may still ask for them. *@
+                    @if (OrderedFor(detailing)?.TracksExpiry is null)
+                    {
+                        <label class="cs-field">Expiry date, if it has one<input type="date" @bind="detailing.ExpiresOn" /></label>
+                    }
+                    @if (OrderedFor(detailing)?.TracksBatches is null)
+                    {
+                        <label class="cs-field">Lot number, if tracked by lot<input maxlength="64" @bind="detailing.LotNumber" placeholder="As printed" /></label>
+                    }
                     <footer>
                         <span class="cs-dlg-status">@Units(UsableFor(detailing)) usable units</span>
                         <button type="button" class="cs-btn cs-primary" @onclick="SaveReceivingDetailAsync">Done</button>
@@ -1066,7 +1099,54 @@ else
     private static decimal UsableFor(ReceivingWorkingLine line)
         => Math.Max(0m, line.QuantityReceived - line.QuantityDamaged - line.QuantityWrongItem - line.QuantityExpired);
     private static bool HasIssueDetail(ReceivingWorkingLine line)
-        => line.QuantityWrongItem > 0m || line.QuantityExpired > 0m || !string.IsNullOrWhiteSpace(line.LotNumber);
+        => line.QuantityWrongItem > 0m || line.QuantityExpired > 0m;
+
+    private bool NeedsExpiry(ReceivingWorkingLine line) => OrderedFor(line)?.TracksExpiry == true;
+    private bool NeedsLot(ReceivingWorkingLine line) => OrderedFor(line)?.TracksBatches == true;
+
+    /// <summary>Today where the store trades, whatever zone the browser reports.</summary>
+    private static DateOnly StoreToday()
+        => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila")).DateTime);
+
+    /// <summary>Whether units from a lot past its date are still counted as good; the server refuses those.</summary>
+    private static bool HasPassedDate(ReceivingWorkingLine line)
+        => line.ExpiresOn <= StoreToday() && UsableFor(line) > 0m;
+
+    /// <summary>What the server would refuse this line for, or null. Items not in this delivery need nothing.</summary>
+    private string? ProblemFor(ReceivingWorkingLine line)
+    {
+        if (line.QuantityReceived <= 0m) return null;
+        if (line.QuantityDamaged + line.QuantityWrongItem + line.QuantityExpired > line.QuantityReceived) return "Damaged and issues add up to more than arrived.";
+        if (NeedsExpiry(line) && line.ExpiresOn is null) return "Enter the expiry date.";
+        if (HasPassedDate(line)) return "This date has passed. Check it, or mark the units as expired.";
+        return NeedsLot(line) && string.IsNullOrWhiteSpace(line.LotNumber) ? "Enter the lot number." : null;
+    }
+
+    /// <summary>The first counted item that is not ready to send, by name.</summary>
+    private string? ReceivingProblem
+        => receiving.Lines.FirstOrDefault(line => ProblemFor(line) is not null) is { } line ? $"{line.Name}: {ProblemFor(line)}" : null;
+
+    private Task MarkRestExpiredAsync(ReceivingWorkingLine line)
+    {
+        line.QuantityExpired += UsableFor(line);
+        return SaveReceivingCoreAsync();
+    }
+
+    /// <summary>
+    /// The lines to send. The server asks for a date and lot on every line it is
+    /// given, even one with nothing in it, so items not in this delivery stay
+    /// out. A delivery of only unexpected goods still names the order's lines.
+    /// </summary>
+    private List<ReceivingWorkingLine> LinesToSend()
+    {
+        foreach (ReceivingWorkingLine line in receiving.Lines.Where(line => OrderedFor(line)?.TracksBatches == false))
+        {
+            line.LotNumber = null;
+        }
+
+        List<ReceivingWorkingLine> counted = [.. receiving.Lines.Where(line => line.QuantityReceived > 0m)];
+        return counted.Count > 0 ? counted : receiving.Lines;
+    }
 
     private int ReceivingCountedLines => receiving.Lines.Count(l => l.QuantityReceived > 0m);
     private decimal ReceivingArrivedUnits => receiving.Lines.Sum(l => l.QuantityReceived);
@@ -1171,7 +1251,8 @@ else
         if (!CanReceive) throw new InvalidOperationException("This employee cannot record receiving.");
         if (receiving.PurchaseOrderId == Guid.Empty || (receiving.Lines.All(l => l.QuantityReceived <= 0) && receiving.UnexpectedGoods.Count == 0)) throw new InvalidOperationException("Count at least one item.");
         if (receiving.Lines.Any(l => l.QuantityReceived < 0 || l.QuantityDamaged < 0 || l.QuantityWrongItem < 0 || l.QuantityExpired < 0 || l.UnitCost < 0)) throw new InvalidOperationException("Quantities and costs cannot be negative.");
-        await store!.InvokeAsync<string>("queue", "PwaReceivingCount", new { receiving.PurchaseOrderId, receiving.Lines, receiving.UnexpectedGoods, receiving.DocumentsMissing, receiving.SupplierDeliveryReceiptNumber, receiving.SupplierOfficialReceiptNumber, SupplierReleasedAtUtc = SupplierReleasedAtUtc(), }, $"Receiving count · {receiving.PurchaseOrderId:D}");
+        if (ReceivingProblem is { } problem) throw new InvalidOperationException(problem);
+        await store!.InvokeAsync<string>("queue", "PwaReceivingCount", new { receiving.PurchaseOrderId, Lines = LinesToSend(), receiving.UnexpectedGoods, receiving.DocumentsMissing, receiving.SupplierDeliveryReceiptNumber, receiving.SupplierOfficialReceiptNumber, SupplierReleasedAtUtc = SupplierReleasedAtUtc(), }, $"Receiving count · {receiving.PurchaseOrderId:D}");
         receiving = new(); await SaveReceivingCoreAsync(); await RefreshOperationsAsync(); ShowQueue(); message = "Count saved on device. Stock remains pending server confirmation.";
     });
     private async Task AddRestockLine(OfflineProduct product)

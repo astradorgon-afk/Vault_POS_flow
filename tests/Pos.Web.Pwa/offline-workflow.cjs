@@ -8,6 +8,8 @@ const secondUserId = '4905272e-b03c-4269-97f0-7fe35af91aad';
 const productId = 'ee4a8c8e-44cc-4c30-bbac-aea229612b2a';
 const unitId = '71e7f562-1191-4531-9af4-71397327096c';
 const orderId = '62c940fc-99d0-47b5-a32d-3fa3a60dde42';
+const milkId = '0b0c3a4e-4a55-4c62-9a51-6f1a35a5c001';
+const tinsId = '0b0c3a4e-4a55-4c62-9a51-6f1a35a5c002';
 const permissions = ['purchase.create', 'purchase.view', 'purchase.receive', 'inventory.view'];
 // The menu follows the online site: purchase orders belong to the owner.
 const roles = ['Owner'];
@@ -20,7 +22,12 @@ const snapshot = {
   stockLevels: { locationId, name: 'Pilot store', products: [{ productId, sku: 'TEST-1',
     name: 'Test rice', available: 12, inTransit: 2, onHold: 1, status: 'Healthy' }] },
   orders: [{ id: orderId, number: 'PO-PILOT', status: 'Ordered', destinationLocationId: locationId,
-    lines: [{ id: productId, productId, productName: 'Test rice', orderedQuantity: 10, unitCost: 11 }] }],
+    lines: [{ id: productId, productId, productName: 'Test rice', orderedQuantity: 10, unitCost: 11,
+      tracksBatches: false, tracksExpiry: false },
+    { id: milkId, productId: milkId, productName: 'Test milk', orderedQuantity: 6, unitCost: 80,
+      tracksBatches: true, tracksExpiry: true },
+    { id: tinsId, productId: tinsId, productName: 'Test tins', orderedQuantity: 4, unitCost: 50,
+      tracksBatches: false, tracksExpiry: true }] }],
   downloadedAtUtc: new Date().toISOString(),
 };
 // A realistic catalog-sized encrypted payload must survive storage and unlock;
@@ -68,12 +75,12 @@ async function expectAvailable(page, quantity) {
         if (path.endsWith('/snapshot')) return json(snapshot);
         if (path.endsWith('/pull')) return json({ nextCursor: 1, changes: [], errorCode: null });
         if (path.endsWith('/push')) {
-          const event = JSON.parse(options.body).events[0];
+          const events = JSON.parse(options.body).events;
           const uploads = JSON.parse(localStorage.getItem('pwa-smoke-uploads') || '[]');
-          uploads.push(event);
+          uploads.push(...events);
           localStorage.setItem('pwa-smoke-uploads', JSON.stringify(uploads));
           if (uploads.length === 1) throw new TypeError('Uncertain response');
-          return json({ results: [{ eventId: event.eventId, outcome: 'Accepted' }] });
+          return json({ results: events.map(event => ({ eventId: event.eventId, outcome: 'Accepted' })) });
         }
         return new Response(null, { status: 404 });
       };
@@ -207,11 +214,37 @@ async function expectAvailable(page, quantity) {
       throw new Error('Receiving quantity did not survive an offline reload.');
     if (await page.getByLabel('Description', { exact: true }).inputValue() !== 'Unexpected box')
       throw new Error('Quarantine detail did not survive an offline reload.');
-    await page.getByRole('button', { name: 'Queue receiving count' }).click();
+    // A product that expires asks for its date and lot once counted; others never do.
+    const queueCount = page.getByRole('button', { name: 'Queue receiving count' });
+    const expiry = page.getByLabel('Expiry date for Test milk', { exact: true });
+    if (await page.getByLabel(/^(Expiry date|Lot number) for /).count())
+      throw new Error('A date or lot was asked for before a product that needs one was counted.');
+    await page.getByRole('button', { name: 'One more Test milk', exact: true }).click();
+    await expiry.waitFor();
+    await queueCount.click();
+    await page.getByRole('alert').getByText('Test milk: Enter the expiry date.').waitFor();
+    await expiry.fill('2020-01-01');
+    await expiry.blur();
+    await page.getByText('Test milk: This date has passed.').first().waitFor();
+    await expiry.fill('2099-06-01');
+    await expiry.blur();
+    await page.getByLabel('Lot number for Test milk', { exact: true }).fill('MILK-7');
+    await page.getByLabel('Lot number for Test milk', { exact: true }).blur();
+    await page.getByText('Test milk: Enter the lot number.').first().waitFor({ state: 'hidden' });
+    await queueCount.click();
     await page.getByText('Count saved on device. Stock remains pending server confirmation.', { exact: true }).waitFor();
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Stock levels' }).click();
     await expectAvailable(page, '12');
+    // The server refuses a dated product sent without a date, even at zero, so
+    // the tins that did not come must not be in what is sent.
+    await context.setOffline(false);
+    const sent = await page.waitForFunction(() => JSON.parse(localStorage.getItem('pwa-smoke-uploads') || '[]')
+      .find(item => item.eventType === 'PwaReceivingCount')).then(handle => handle.jsonValue());
+    const { lines } = sent.payload;
+    if (lines.length !== 2 || lines[0].purchaseOrderLineId !== productId || lines[0].expiresOn || lines[0].lotNumber ||
+      lines[1].purchaseOrderLineId !== milkId || lines[1].expiresOn !== '2099-06-01' || lines[1].lotNumber !== 'MILK-7')
+      throw new Error(`Receiving count was sent wrongly: ${JSON.stringify(lines)}`);
     if (errors.length) throw new Error(errors.join('; '));
-    console.log('Published PWA workflow passed: offline unlock, inventory, draft, receiving/quarantine reload, idempotent retry, employee separation and two tabs.');
+    console.log('Published PWA workflow passed: offline unlock, inventory, draft, receiving/quarantine reload, expiry and lot, idempotent retry, employee separation and two tabs.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
