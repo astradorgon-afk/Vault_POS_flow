@@ -92,6 +92,7 @@ public static class AuditLogView
         ["purchase.supply.ordered"] = "Ordered against a warehouse supply request",
         ["purchase.supply.closed"] = "Closed a warehouse supply request",
         ["purchase.goods.received"] = "Received goods",
+        ["purchase.goods.released"] = "Released a held delivery for sale",
         ["purchase.discrepancy.raised"] = "Raised a receiving discrepancy",
         ["purchase.direct_to_store"] = "Recorded a direct-to-store delivery",
 

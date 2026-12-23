@@ -5,10 +5,12 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Pos.Application.Common.Abstractions;
 using Pos.Application.Identity;
 using Pos.Application.Notifications;
 using Pos.Domain.Common;
 using Pos.Domain.Identity;
+using Pos.Domain.Inventory;
 using Pos.Domain.Locations;
 using Pos.Domain.Purchasing;
 using Pos.Infrastructure.Persistence;
@@ -180,7 +182,7 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
         line.GetProperty("quantityExpected").GetDecimal().Should().Be(10m);
         line.GetProperty("quantityReceived").GetDecimal().Should().Be(10m);
         line.GetProperty("quantityAccepted").GetDecimal().Should().Be(10m);
-        line.GetProperty("acceptedState").GetString().Should().Be("PendingInspection");
+        line.GetProperty("acceptedState").GetString().Should().Be("Available");
         detail.GetProperty("discrepancies").GetArrayLength().Should().Be(0);
 
         // The ledger moved ten out of the supplier and ten into the store, with
@@ -189,6 +191,9 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
         legs.Should().Be(2);
         sum.Should().Be(0m);
         referenceNumber.Should().MatchRegex(@"^GRN-\d{4}-\d{6}$");
+
+        // What was accepted can be sold or sent on straight away.
+        (await InventoryControlTestSupport.QuantityAsync(factory, seed.Store, seed.Product)).Should().Be(10m);
 
         (HttpStatusCode _, JsonElement order) = await GetOrderAsync(client, receiver, orderId);
         order.GetProperty("status").GetString().Should().Be("FullyReceived");
@@ -278,7 +283,7 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
 
         // Three legs: supplier out, accepted in, excess quarantined.
         List<MovementSnapshot> movements = await MovementSnapshotsAsync(receiptId);
-        movements.Select(m => m.State).Should().BeEquivalentTo("External", "PendingInspection", "Quarantine");
+        movements.Select(m => m.State).Should().BeEquivalentTo("External", "Available", "Quarantine");
         movements.Sum(m => m.QuantityDelta).Should().Be(0m);
         movements.Single(m => m.State == "Quarantine").QuantityDelta.Should().Be(1.5m);
     }
@@ -571,7 +576,7 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
         line.GetProperty("quantityExpected").GetDecimal().Should().Be(4m);
         line.GetProperty("quantityReceived").GetDecimal().Should().Be(4m);
         line.GetProperty("quantityAccepted").GetDecimal().Should().Be(4m);
-        line.GetProperty("acceptedState").GetString().Should().Be("PendingInspection");
+        line.GetProperty("acceptedState").GetString().Should().Be("Available");
         detail.GetProperty("discrepancies").GetArrayLength().Should().Be(0);
 
         (HttpStatusCode _, JsonElement completed) = await GetOrderAsync(client, receiver, orderId);
@@ -668,6 +673,93 @@ public sealed class GoodsReceiptEndpointTests(PosApiFactory factory)
         detail.GetProperty("status").GetString().Should().Be("Posted");
         detail.GetProperty("destinationLocationId").GetGuid().Should().Be(seed.Store.Value);
     }
+
+    [Fact]
+    public async Task HeldDeliveries_AreReleasedOnce_PerDelivery_AndOnlyByAnApprover()
+    {
+        Seed seed = await SeedAsync("grnh");
+        LocationId supplier = await factory.CreateExternalLocationAsync(SystemLocationCodes.ExternalSupplier);
+        await factory.CreateUserAsync("grnh-app", Roles.MainInventoryManager, tier: ApprovalTier.Unlimited);
+        await factory.CreateUserAsync("grnh-staff", Roles.InventoryStaff, locations: [seed.Store]);
+        using HttpClient client = factory.CreateClient();
+        string approver = await SignInAsync(client, "grnh-app");
+        string staff = await SignInAsync(client, "grnh-staff");
+
+        // Two deliveries of one product from before accepted goods went on sale
+        // at once; four of the units have been written off since.
+        Guid older = Guid.CreateVersion7();
+        Guid newer = Guid.CreateVersion7();
+        await PostHeldAsync(seed, supplier, older, "GRN-2026-900001", 10m, 100m);
+        await PostHeldAsync(seed, supplier, newer, "GRN-2026-900002", 6m, 100m);
+        await InventoryControlTestSupport.SetBucketAsync(
+            factory, seed.Store, seed.Product, 12m, 100m, InventoryState.PendingInspection);
+
+        string list = FormattableString.Invariant($"/api/v1/purchasing/held-deliveries?locationId={seed.Store.Value}");
+        const string release = "/api/v1/purchasing/held-deliveries/release";
+        object body = new { locationId = seed.Store.Value };
+
+        using HttpResponseMessage hidden = await GetAsync(client, list, staff);
+        hidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        using HttpResponseMessage refused = await PostAsJsonAsync(client, release, body, staff);
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await InventoryControlTestSupport.QuantityAsync(factory, seed.Store, seed.Product)).Should().Be(0m);
+
+        using HttpResponseMessage listed = await GetAsync(client, list, approver);
+        listed.StatusCode.Should().Be(HttpStatusCode.OK, await listed.Content.ReadAsStringAsync());
+        using JsonDocument held = JsonDocument.Parse(await listed.Content.ReadAsStringAsync());
+        held.RootElement.EnumerateArray()
+            .Select(d => (d.GetProperty("number").GetString(), d.GetProperty("units").GetDecimal()))
+            .Should().Equal(("GRN-2026-900001", 10m), ("GRN-2026-900002", 2m));
+
+        using HttpResponseMessage released = await PostAsJsonAsync(client, release, body, approver);
+        released.StatusCode.Should().Be(HttpStatusCode.OK, await released.Content.ReadAsStringAsync());
+        using JsonDocument result = JsonDocument.Parse(await released.Content.ReadAsStringAsync());
+        result.RootElement.GetProperty("deliveries").GetInt32().Should().Be(2);
+        result.RootElement.GetProperty("units").GetDecimal().Should().Be(12m);
+
+        (await InventoryControlTestSupport.QuantityAsync(factory, seed.Store, seed.Product)).Should().Be(12m);
+        (await InventoryControlTestSupport.QuantityAsync(
+            factory, seed.Store, seed.Product, InventoryState.PendingInspection)).Should().Be(0m);
+
+        List<InventoryMovement> legs = await InventoryControlTestSupport.MovementsAsync(factory, newer);
+        legs.Where(m => m.MovementType == InventoryMovementType.InspectionPass)
+            .Select(m => (m.State, m.QuantityDelta, m.ReferenceNumber))
+            .Should().BeEquivalentTo([
+                (InventoryState.PendingInspection, -2m, "GRN-2026-900002"),
+                (InventoryState.Available, 2m, "GRN-2026-900002")]);
+
+        using HttpResponseMessage again = await PostAsJsonAsync(client, release, body, approver);
+        again.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadErrorCodeAsync(again)).Should().Be("purchasing.nothing_held");
+        (await InventoryControlTestSupport.QuantityAsync(factory, seed.Store, seed.Product)).Should().Be(12m);
+    }
+
+    private Task PostHeldAsync(
+        Seed seed, LocationId supplier, Guid receiptId, string number, decimal quantity, decimal unitCost)
+        => factory.WithServiceAsync<IInventoryLedger>(async ledger =>
+        {
+            Result<PostedMovementGroup> posted = await ledger.PostAsync(
+                new MovementGroupSpec(
+                    EventId.New(),
+                    InventoryMovementType.SupplierReceipt,
+                    ReferenceDocumentType.GoodsReceipt,
+                    receiptId,
+                    number,
+                    [
+                        new MovementLegSpec(
+                            seed.Product, null, supplier, LocationKind.External,
+                            InventoryState.External, -quantity, unitCost, ProductTracksBatches: false),
+                        new MovementLegSpec(
+                            seed.Product, null, seed.Store, LocationKind.Store,
+                            InventoryState.PendingInspection, quantity, unitCost, ProductTracksBatches: false),
+                    ],
+                    new LedgerActor(UserId.New(), null, null, CorrelationId.New()),
+                    DateTimeOffset.UtcNow,
+                    DateOnly.FromDateTime(DateTime.UtcNow)),
+                CancellationToken.None);
+
+            posted.IsSuccess.Should().BeTrue();
+        });
 
     private async Task<Seed> SeedAsync(string suffix, bool batchTracked = false, bool expiryTracked = false)
     {

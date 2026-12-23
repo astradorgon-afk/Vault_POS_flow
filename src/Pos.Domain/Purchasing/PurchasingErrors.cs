@@ -576,4 +576,14 @@ private static string ExpectedPhrase(IReadOnlyCollection<PurchaseOrderStatus> ex
     public static Error SupplyRequestReasonRequired => Error.Validation(
         "purchasing.supply_request_reason_required",
         "Give a reason of at least five characters, so the warehouse knows where it stands.");
+
+    /// <summary>No past delivery is waiting to be released at the location.</summary>
+    public static Error NothingHeld => Error.Conflict(
+        "purchasing.nothing_held",
+        "No deliveries are on hold here. They may have been released already.");
+
+    /// <summary>The location holding the deliveries does not exist.</summary>
+    public static Error HeldLocationUnknown => Error.NotFound(
+        "purchasing.held_location_unknown",
+        "That location does not exist.");
 }

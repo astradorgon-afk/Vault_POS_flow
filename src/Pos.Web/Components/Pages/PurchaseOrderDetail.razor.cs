@@ -400,7 +400,7 @@ public partial class PurchaseOrderDetail
         int shortLines = recorded.Lines.Count(line => Due(line) > 0);
         Tell(true, shortLines > 0
             ? $"Delivery recorded. {shortLines} item{(shortLines == 1 ? "" : "s")} still short ({PurchasingText.Quantity(Outstanding)} units)."
-            : "Delivery recorded. The goods are awaiting inspection.");
+            : "Delivery recorded. The goods are ready to use.");
     }
 
     private async Task RunAsync(Func<Task<ApiResult<PosReference>>> action, string success)

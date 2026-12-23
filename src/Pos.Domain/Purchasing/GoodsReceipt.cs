@@ -68,7 +68,7 @@ public enum ReceivingDiscrepancyResolutionOutcome
 /// <summary>
 /// The receiving policy knobs. Defaults stand in for settings that a later
 /// phase will make configurable per location and category
-/// (<c>AutoPassInspection</c>, <c>MinimumAcceptableShelfLifeDays</c>);
+/// (<c>MinimumAcceptableShelfLifeDays</c>);
 /// until then they are constants so the behaviour is documented in one place.
 /// </summary>
 public static class ReceivingPolicy
@@ -76,7 +76,7 @@ public static class ReceivingPolicy
     /// <summary>
     /// Over-receipt tolerance as a percentage of the remaining expected
     /// quantity: receiving up to this much more than expected at a single
-    /// delivery is accepted into PendingInspection; anything beyond the
+    /// delivery is accepted into stock; anything beyond the
     /// tolerance is quarantined.
     /// </summary>
     public const decimal OverageTolerancePercent = 5m;
@@ -89,11 +89,11 @@ public static class ReceivingPolicy
     public const decimal CostVarianceTolerancePercent = 5m;
 
     /// <summary>
-    /// The state non-problem goods are received into. A future location/category
-    /// setting (<c>AutoPassInspection</c>) will let trusted categories post
-    /// straight to Available; until it exists every receipt goes to inspection.
+    /// The state non-problem goods are received into. Damaged, wrong and expired
+    /// units are counted out while receiving, so what is accepted has been looked
+    /// at and may be sold or sent on at once.
     /// </summary>
-    public static InventoryState DefaultAcceptedState => InventoryState.PendingInspection;
+    public static InventoryState DefaultAcceptedState => InventoryState.Available;
 }
 
 /// <summary>Input to create one goods receipt line.</summary>
@@ -631,8 +631,8 @@ public sealed class GoodsReceipt : AggregateRoot<GoodsReceiptId>
 
             if (received > remaining)
             {
-                // Overage: within the tolerance it is accepted into
-                // PendingInspection like any other good; beyond it the excess
+                // Overage: within the tolerance it is accepted into stock
+                // like any other good; beyond it the excess
                 // is quarantined for an HQ decision.
                 decimal overage = received - remaining;
                 decimal toleranceQuantity = RoundQuantity(Math.Max(0m, remaining) * ReceivingPolicy.OverageTolerancePercent / 100m);

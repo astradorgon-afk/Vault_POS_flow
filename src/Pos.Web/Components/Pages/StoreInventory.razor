@@ -49,6 +49,42 @@ else if (report is not null)
         <article class="sk-value"><strong><span class="sk-full">@Money(report.Products.Sum(p => p.StockValue))</span><span class="sk-short">@MoneyShort(report.Products.Sum(p => p.StockValue))</span></strong><span>Stock value at cost</span></article>
     </section>
 
+    @if (held.Count > 0)
+    {
+        <section class="qr-card sk-panel sk-expiring" id="held-deliveries" aria-labelledby="held-title">
+            <header>
+                <h2 id="held-title">Deliveries on hold</h2>
+                <span>@Qty(held.Sum(d => d.Units)) units can't be sold or sent out yet</span>
+            </header>
+            <ol>
+                @foreach (PosHeldDelivery delivery in showAllHeld ? held : held.Take(ExpiringShown))
+                {
+                    <li @key="delivery.ReceiptId">
+                        <div><strong>@delivery.Number</strong><small>@delivery.Products.ToString("N0", CultureInfo.InvariantCulture) @(delivery.Products == 1 ? "product" : "products")</small></div>
+                        <span class="sk-qty">@Qty(delivery.Units)</span>
+                        <span class="ov-pill tone-muted">@delivery.ReceivedAtUtc.InStoreTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture)</span>
+                    </li>
+                }
+            </ol>
+            @if (held.Count > ExpiringShown)
+            {
+                <button type="button" class="sk-clear" aria-expanded="@(showAllHeld ? "true" : "false")" @onclick="() => showAllHeld = !showAllHeld">@(showAllHeld ? "Show fewer" : $"Show all {held.Count:N0}")</button>
+            }
+            <div class="sk-held-actions" role="group" aria-label="Release held deliveries">
+                @if (confirmingRelease)
+                {
+                    <p>Release all @Qty(held.Sum(d => d.Units)) units? This can't be undone here.</p>
+                    <button type="button" class="po-btn primary" disabled="@releasing" @onclick="ReleaseHeldAsync">@(releasing ? "Releasing…" : "Yes, release")</button>
+                    <button type="button" class="po-btn" disabled="@releasing" @onclick="() => confirmingRelease = false">Cancel</button>
+                }
+                else
+                {
+                    <button type="button" class="po-btn primary" @onclick="() => confirmingRelease = true">Release for sale</button>
+                }
+            </div>
+        </section>
+    }
+
     @if (expiring is { Lots.Count: > 0 })
     {
         <section class="qr-card sk-panel sk-expiring" id="sell-first" aria-labelledby="sell-first-title">
@@ -267,6 +303,10 @@ else if (report is not null)
     private PosStockLevelReport? report;
     private PosExpiringStock? expiring;
     private bool showAllExpiring;
+    private IReadOnlyList<PosHeldDelivery> held = [];
+    private bool showAllHeld;
+    private bool confirmingRelease;
+    private bool releasing;
     private Guid? selectedId;
     private string? filter;
     private string search = string.Empty;
@@ -527,6 +567,9 @@ else if (report is not null)
         message = null;
         expiring = null;
         showAllExpiring = false;
+        held = [];
+        showAllHeld = false;
+        confirmingRelease = false;
         try
         {
             ApiResult<PosStockLevelReport> response = await Api.GetAsync<PosStockLevelReport>(
@@ -541,6 +584,7 @@ else if (report is not null)
 
             report = response.Value;
             await LoadExpiringAsync(locationId);
+            await LoadHeldAsync(locationId);
 
             // Only when the address is stale: during prerender a navigation is an
             // HTTP redirect, and redirecting to the same address loops forever.
@@ -588,6 +632,7 @@ else if (report is not null)
             {
                 report = fresh;
                 await LoadExpiringAsync(locationId);
+                await LoadHeldAsync(locationId);
                 StateHasChanged();
             }
         }
@@ -607,6 +652,54 @@ else if (report is not null)
         {
             expiring = fresh;
         }
+    }
+
+    // Only someone who may approve purchases can release held goods, so only
+    // they are shown them. Nothing new is ever held, so this empties for good.
+    private async Task LoadHeldAsync(Guid locationId)
+    {
+        if (!Session.HasPermission("purchase.approve"))
+        {
+            return;
+        }
+
+        ApiResult<List<PosHeldDelivery>> response = await Api.GetAsync<List<PosHeldDelivery>>(
+            FormattableString.Invariant($"/api/v1/purchasing/held-deliveries?locationId={locationId:D}"),
+            CancellationToken.None);
+        if (response is { IsSuccess: true, Value: { } fresh } && selectedId == locationId)
+        {
+            held = fresh;
+        }
+    }
+
+    private async Task ReleaseHeldAsync()
+    {
+        if (releasing || selectedId is not { } locationId)
+        {
+            return;
+        }
+
+        releasing = true;
+        message = null;
+        try
+        {
+            ApiResult<PosReleasedDeliveries> response = await Api.PostAsync<PosReleasedDeliveries>(
+                "/api/v1/purchasing/held-deliveries/release", new { locationId }, CancellationToken.None);
+            message = response is { IsSuccess: true, Value: { } released }
+                ? $"{Qty(released.Units)} units are now ready to use."
+                : response.Error;
+        }
+        catch (HttpRequestException)
+        {
+            message = "The deliveries could not be released. Try again shortly.";
+        }
+        finally
+        {
+            releasing = false;
+            confirmingRelease = false;
+        }
+
+        await ReloadQuietlyAsync();
     }
 
     // The same week that turns the expiry alert urgent turns the label red.

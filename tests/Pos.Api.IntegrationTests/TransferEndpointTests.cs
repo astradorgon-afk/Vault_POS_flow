@@ -907,9 +907,8 @@ public sealed class TransferEndpointTests(PosApiFactory factory)
     }
 
     /// <summary>
-    /// Stocks a bucket directly. No production flow produces available stock yet
-    /// (goods receipts arrive in pending inspection), so the tests seed the
-    /// balance projection the ledger would have produced.
+    /// Stocks a bucket directly, seeding the balance projection the ledger would
+    /// have produced, so a test need not run a whole purchase to have stock.
     /// </summary>
     private Task<int> SeedAvailableAsync(
         LocationId locationId, ProductId productId, BatchId? batchId, decimal quantity, decimal unitCost)

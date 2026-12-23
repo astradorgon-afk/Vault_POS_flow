@@ -203,7 +203,7 @@ costing, negative-stock policy, idempotency by event id.
   commit together. There is no mutable receipt draft.
 - **Disposition planning** (`GoodsReceipt.Create`): expected quantity is derived
   from the PO line minus cumulative receipts; overage within 5% is accepted into
-  `PendingInspection`, excess beyond tolerance quarantines; `Damaged`,
+  `Available`, excess beyond tolerance quarantines; `Damaged`,
   `WrongItem`, `Expired` and `MissingDocuments` produce discrepancy rows with
   value impact; shortages create discrepancies but no ledger rows.
 - **Batches and expiry:** batch-tracked products require a lot number
@@ -1346,7 +1346,6 @@ Stated plainly so they are not mistaken for finished work:
 |---|---|---|
 | Counts cover the Available state only; no per-location auto-approval threshold | Phase 9 | Damaged, quarantined and expired stock is adjusted, not counted; every adjustment needs an approver (ADR-0031). |
 | `inventory_movement` and `audit_log` not partitioned | Phase 4 | By decision (ADR-0030): revisit at about 50 million ledger rows, or with audit archiving (2033). |
-| `AutoPassInspection` per location/category not built | Phase 5 | Receipts always land in `PendingInspection`; the trusted-category fast path is a settings-driven follow-up. |
 | Cost-variance notification not raised (receiving discrepancies alert since C26; count variances do not) | Phase 5 | The receipt flags `costVariancePendingApproval` and records the approver; the notification/queue item is not built. |
 | Supplier performance report not built | Phase 5 | Measurable after returns post; dashboard/analytics phase. |
 | Supplier-return dispatch does not automatically raise a quarantine incident for unreported stock | Phase 5 | `QuarantineIncident` (Phase 8) exists; the automated bridge from dispatch is not built. |

@@ -6,9 +6,9 @@ using Pos.Domain.Inventory;
 namespace Pos.Api.IntegrationTests;
 
 /// <summary>
-/// Stock set-up and read-back for the inventory control tests. No production flow
-/// yet produces available stock (receipts arrive in pending inspection), so buckets
-/// are seeded directly, the same way the transfer tests do.
+/// Stock set-up and read-back for the inventory control tests. Buckets are seeded
+/// directly, the same way the transfer tests do, so a test need not run a whole
+/// purchase to have stock.
 /// </summary>
 internal static class InventoryControlTestSupport
 {

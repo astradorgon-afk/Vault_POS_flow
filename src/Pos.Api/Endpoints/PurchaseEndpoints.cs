@@ -240,6 +240,23 @@ public sealed record GoodsReceiptDetail(
     public DateTimeOffset? SupplierReleasedAtUtc { get; init; }
 }
 
+/// <summary>A past delivery whose accepted goods are still held back from sale.</summary>
+/// <param name="ReceiptId">The goods receipt.</param>
+/// <param name="Number">Its GRN number.</param>
+/// <param name="ReceivedAtUtc">When it was received.</param>
+/// <param name="Products">How many products it still holds.</param>
+/// <param name="Units">How many units it still holds.</param>
+public sealed record HeldDeliverySummary(
+    Guid ReceiptId,
+    string Number,
+    DateTimeOffset ReceivedAtUtc,
+    int Products,
+    decimal Units);
+
+/// <summary>Which location's held deliveries to release.</summary>
+/// <param name="LocationId">The location.</param>
+public sealed record ReleaseHeldDeliveriesBody(Guid LocationId);
+
 /// <summary>Purchase order lifecycle endpoints.</summary>
 public static class PurchaseEndpoints
 {
@@ -364,7 +381,55 @@ public static class PurchaseEndpoints
             .WithName("ResolveReceivingDiscrepancy")
             .WithSummary("Closes a receiving discrepancy with a resolution decision.");
 
+        group.MapGet("/held-deliveries", GetHeldDeliveriesAsync)
+            .WithMetadata(new RequirePermissionAttribute(Permissions.Purchasing.Approve)
+            {
+                Scope = ScopeSource.QueryValue,
+            })
+            .WithName("GetHeldDeliveries")
+            .WithSummary("Lists past deliveries a location still holds back from sale.");
+
+        group.MapPost("/held-deliveries/release", ReleaseHeldDeliveriesAsync)
+            .WithMetadata(new RequirePermissionAttribute(Permissions.Purchasing.Approve)
+            {
+                Scope = ScopeSource.None,
+            })
+            .WithName("ReleaseHeldDeliveries")
+            .WithSummary("Puts every delivery a location still holds back on sale.");
+
         return app;
+    }
+
+    private static async Task<IResult> GetHeldDeliveriesAsync(
+        IHeldDeliveryReader held,
+        [FromQuery] Guid locationId,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<HeldDelivery> deliveries = await held
+            .GetAsync(new LocationId(locationId), cancellationToken)
+            .ConfigureAwait(false);
+
+        return TypedResults.Ok(deliveries.Select(d => new HeldDeliverySummary(
+            d.ReceiptId.Value,
+            d.Number,
+            d.ReceivedAtUtc,
+            d.Lots.Select(lot => lot.ProductId).Distinct().Count(),
+            d.Lots.Sum(lot => lot.Quantity))));
+    }
+
+    private static async Task<IResult> ReleaseHeldDeliveriesAsync(
+        [FromBody] ReleaseHeldDeliveriesBody body,
+        IDispatcher dispatcher,
+        ICurrentUser currentUser,
+        CancellationToken cancellationToken)
+    {
+        Result<ReleasedDeliveries> result = await dispatcher
+            .SendAsync(new ReleaseHeldDeliveriesCommand(new LocationId(body.LocationId)), cancellationToken)
+            .ConfigureAwait(false);
+
+        return result.IsSuccess
+            ? TypedResults.Ok(result.Value)
+            : ProblemDetailsMapping.ToProblem(result, currentUser.CorrelationId.Value);
     }
 
     private static async Task<IResult> ListPurchaseOrdersAsync(

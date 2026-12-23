@@ -336,6 +336,7 @@ select.qr-field{cursor:pointer}
 .sk-panel li{padding:9px 0;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;border-top:1px solid var(--line)}
 .sk-panel li div{min-width:0;display:grid}.sk-panel li strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem}
 .sk-expiring{margin-bottom:16px}.sk-expiring .sk-clear{margin-top:10px}
+.sk-held-actions{margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px}.sk-held-actions p{margin:0;flex:1 1 220px;font-weight:600}
 .sk-panel li small{color:var(--muted);font-size:.8rem}.sk-qty{font-weight:800;font-variant-numeric:tabular-nums}
 .sk-table-head{align-items:center!important;flex-wrap:wrap}.sk-table-head small{color:var(--muted);font-size:.8rem;font-weight:600}
 

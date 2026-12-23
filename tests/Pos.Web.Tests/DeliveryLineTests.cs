@@ -127,7 +127,7 @@ public sealed class DeliveryLineTests
 
     private static PosGoodsReceiptLine Received(PosPurchaseOrderLine line, decimal arrived, decimal damaged) => new(
         1, line.Id, line.ProductId, line.OrderedQuantity, arrived, damaged, 0m, 0m, 0m, arrived - damaged,
-        "PendingInspection", 25m, null, null, null, 0m, null, null);
+        "Available", 25m, null, null, null, 0m, null, null);
 
     private static PosGoodsReceipt Receipt(params PosGoodsReceiptLine[] lines) => new(
         Guid.NewGuid(), "GR-1", "Posted", Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), false,

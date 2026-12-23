@@ -731,6 +731,12 @@ public sealed record PosStockLevelReport(
     int SalesRateDays,
     IReadOnlyList<PosStockLevel> Products);
 
+/// <summary>A past delivery whose accepted goods are still held back from sale.</summary>
+public sealed record PosHeldDelivery(Guid ReceiptId, string Number, DateTimeOffset ReceivedAtUtc, int Products, decimal Units);
+
+/// <summary>What releasing held deliveries put on sale.</summary>
+public sealed record PosReleasedDeliveries(int Deliveries, decimal Units);
+
 /// <summary>A location's lots that have expired or are about to, earliest first.</summary>
 public sealed record PosExpiringStock(
     Guid LocationId,

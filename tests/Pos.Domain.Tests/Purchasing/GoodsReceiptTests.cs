@@ -58,7 +58,7 @@ public sealed class GoodsReceiptTests
         line.QuantityExpired.Should().Be(0m);
         line.OverageBeyondTolerance.Should().Be(0m);
         line.QuantityAccepted.Should().Be(10m);
-        line.AcceptedState.Should().Be(InventoryState.PendingInspection);
+        line.AcceptedState.Should().Be(InventoryState.Available);
         line.UnitCost.Should().Be(100m);
         line.CostVariancePercent.Should().Be(0m);
     }

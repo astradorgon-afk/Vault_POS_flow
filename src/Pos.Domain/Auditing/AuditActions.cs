@@ -208,6 +208,9 @@ public static class AuditActions
         /// <summary>Goods were received.</summary>
         public const string GoodsReceived = "purchase.goods.received";
 
+        /// <summary>Goods held from a past delivery were released for sale.</summary>
+        public const string HeldGoodsReleased = "purchase.goods.released";
+
         /// <summary>A receiving discrepancy was raised.</summary>
         public const string DiscrepancyRaised = "purchase.discrepancy.raised";
 

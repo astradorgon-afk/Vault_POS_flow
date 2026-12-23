@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.TryAddScoped<IBalanceReconciler, BalanceReconciler>();
         services.TryAddScoped<IDocumentNumberGenerator, DocumentNumberGenerator>();
         services.TryAddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
+        services.TryAddScoped<IHeldDeliveryReader, HeldDeliveryReader>();
         services.TryAddScoped<ITransferRepository, TransferRepository>();
         services.TryAddScoped<IQuarantineRepository, QuarantineRepository>();
         services.TryAddScoped<IReceiptRepository, ReceiptRepository>();

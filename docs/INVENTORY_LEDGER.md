@@ -139,7 +139,7 @@ public sealed class InventoryMovement          // append-only
 
 | Type | Typical legs |
 |---|---|
-| `SupplierReceipt` | `EXT-SUPPLIER/External -q` → `Main/PendingInspection +q` or `Available +q` |
+| `SupplierReceipt` | `EXT-SUPPLIER/External -q` → `Main/Available +q` |
 | `SupplierReturn` | `Loc/Damaged -q` → `EXT-SUPPLIER/External +q` |
 | `TransferDispatch` | `Src/Available -q` → `Src/InTransit +q` |
 | `TransferReceipt` | `Src/InTransit -q` → `Dst/Available +q` (+ variance leg) |
@@ -285,14 +285,15 @@ PO ordered 100 sacks of rice at 1,200.00 each; 98 arrive, 2 short.
 | Leg | Location | State | Δ Qty | Unit cost |
 |---|---|---|---|---|
 | 1 | `EXT-SUPPLIER` | External | −98 | 1200.0000 |
-| 2 | `MAIN` | PendingInspection | +98 | 1200.0000 |
+| 2 | `MAIN` | Available | +98 | 1200.0000 |
 
 The missing 2 produce **no ledger rows** — stock that never arrived was never
 ours. They are recorded as a `ReceivingDiscrepancy` (shortage, 2) against the
 goods receipt and reduce the PO's received quantity. Supplier invoicing and the
 PO status flow from the discrepancy record, not from the ledger.
 
-Inspection passes:
+A delivery recorded before accepted goods became sellable at once sits in
+`PendingInspection` until it is released:
 
 | Leg | Location | State | Δ Qty |
 |---|---|---|---|

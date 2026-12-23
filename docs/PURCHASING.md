@@ -50,7 +50,7 @@ Worked example from the brief:
 |---|---|---|---|---|
 | Rice 25kg | 100 | 98 | 0 | shortage 2 |
 
-Ledger effect: `EXT-SUPPLIER −98 → MAIN/PendingInspection +98`. The two missing
+Ledger effect: `EXT-SUPPLIER −98 → MAIN/Available +98`. The two missing
 sacks produce **no ledger rows** — goods that never arrived were never ours.
 They are recorded as a `ReceivingDiscrepancy(Shortage, 2)` with a value impact,
 they reduce the PO line's received quantity, and they drive the supplier
@@ -59,17 +59,18 @@ performance report and the invoice reconciliation.
 | Discrepancy kind | Ledger effect | Follow-up |
 |---|---|---|
 | `Shortage` | none | credit expected from supplier |
-| `Overage` within tolerance | received into `PendingInspection` | no discrepancy row; accumulates into the PO line's received total |
+| `Overage` within tolerance | received into `Available` | no discrepancy row; accumulates into the PO line's received total |
 | `Overage` beyond tolerance | excess into `Quarantine` | `Overage` discrepancy row; quarantine incident / HQ decision is a follow-up |
 | `Damaged` | into `Damaged` state | supplier return or write-off |
 | `WrongItem` | into `Quarantine` | quarantine incident |
 | `Expired` / short-dated | into `Quarantine` | reject or accept with price concession |
-| `MissingDocuments` | received into `PendingInspection` | blocks invoice matching |
+| `MissingDocuments` | received into `Available` | blocks invoice matching |
 
-Inspection then moves `PendingInspection` to `Available` (pass) or `Damaged`
-(fail). A location may set `AutoPassInspection = true` for trusted, non-perishable
-categories, in which case receipts post straight to `Available`; the setting is
-per location and per category and is audited when changed.
+Receiving **is** the inspection: the receiver counts damaged, wrong and expired
+units out, and what is accepted may be sold or transferred at once. Deliveries
+recorded before this rule sit in `PendingInspection`; someone with
+`purchase.approve` releases them per location from Stock levels, which posts one
+`InspectionPass` per delivery and an audit entry (`purchase.goods.released`).
 
 ---
 

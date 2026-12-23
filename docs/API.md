@@ -323,6 +323,8 @@ POST   /api/v1/purchasing/orders/{id}/receipts              purchase.receive  ->
 GET    /api/v1/purchasing/orders/{id}/receipts              purchase.view
 GET    /api/v1/purchasing/orders/{id}/receipts/{receiptId}  purchase.view
 POST   /api/v1/purchasing/receiving-discrepancies/{id}/resolve  purchase.discrepancy.resolve  (once only; 409 on repeat)
+GET    /api/v1/purchasing/held-deliveries                   purchase.approve (?locationId=; deliveries received before accepted goods became sellable at once)
+POST   /api/v1/purchasing/held-deliveries/release           purchase.approve -> LEDGER, one InspectionPass per delivery (409 when nothing is held)
 GET    /api/v1/purchasing/supplier-returns                  purchase.view
 POST   /api/v1/purchasing/supplier-returns                  purchase.return
 POST   /api/v1/purchasing/supplier-returns/{id}/submit      purchase.return
