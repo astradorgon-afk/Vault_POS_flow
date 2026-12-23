@@ -49,6 +49,30 @@ else if (report is not null)
         <article class="sk-value"><strong><span class="sk-full">@Money(report.Products.Sum(p => p.StockValue))</span><span class="sk-short">@MoneyShort(report.Products.Sum(p => p.StockValue))</span></strong><span>Stock value at cost</span></article>
     </section>
 
+    @if (expiring is { Lots.Count: > 0 })
+    {
+        <section class="qr-card sk-panel sk-expiring" id="sell-first" aria-labelledby="sell-first-title">
+            <header>
+                <h2 id="sell-first-title">@(IsStoreSelected ? "Sell first" : "Send out first")</h2>
+                <span>@expiring.Lots.Count.ToString("N0", CultureInfo.InvariantCulture) @(expiring.Lots.Count == 1 ? "lot expires" : "lots expire") within @expiring.WarningDays days</span>
+            </header>
+            <ol>
+                @foreach (PosExpiringLot lot in showAllExpiring ? expiring.Lots : expiring.Lots.Take(ExpiringShown))
+                {
+                    <li @key="lot.BatchId">
+                        <div><strong>@lot.Name</strong><small>Lot @lot.LotNumber · @lot.ExpiresOn.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</small></div>
+                        <span class="sk-qty">@Qty(lot.Quantity)</span>
+                        <span class="ov-pill tone-@ExpiryTone(lot.DaysLeft)">@DisplayText.ExpiryLabel(lot.DaysLeft)</span>
+                    </li>
+                }
+            </ol>
+            @if (expiring.Lots.Count > ExpiringShown)
+            {
+                <button type="button" class="sk-clear" aria-expanded="@(showAllExpiring ? "true" : "false")" @onclick="() => showAllExpiring = !showAllExpiring">@(showAllExpiring ? "Show fewer" : $"Show all {expiring.Lots.Count:N0}")</button>
+            }
+        </section>
+    }
+
     <div class="sk-extremes">
         <section class="qr-card sk-panel">
             <header><h2>Running lowest</h2><span>Fewest days of stock left</span></header>
@@ -238,7 +262,11 @@ else if (report is not null)
     [SupplyParameterFromQuery(Name = "store")] public Guid? QueryStore { get; set; }
 
     private readonly List<PosLocation> locations = [];
+    private const int ExpiringShown = 5;
+
     private PosStockLevelReport? report;
+    private PosExpiringStock? expiring;
+    private bool showAllExpiring;
     private Guid? selectedId;
     private string? filter;
     private string search = string.Empty;
@@ -269,8 +297,8 @@ else if (report is not null)
     private int page = 1;
     private bool focusTable;
     private ElementReference tableHeading;
-    private bool CanRequestForSelectedStore => selectedId is { } locationId &&
-        locations.Any(location => location.Id == locationId && location.Kind == 1) &&
+    private bool IsStoreSelected => locations.Any(location => location.Id == selectedId && location.Kind == 1);
+    private bool CanRequestForSelectedStore => IsStoreSelected &&
         Session.HasPermission("transfer.request") &&
         Session.Current?.User.Roles.Any(role => role is "InventoryStaff" or "StoreManager") == true;
 
@@ -497,6 +525,8 @@ else if (report is not null)
         filter = null;
         loading = true;
         message = null;
+        expiring = null;
+        showAllExpiring = false;
         try
         {
             ApiResult<PosStockLevelReport> response = await Api.GetAsync<PosStockLevelReport>(
@@ -510,6 +540,7 @@ else if (report is not null)
             }
 
             report = response.Value;
+            await LoadExpiringAsync(locationId);
 
             // Only when the address is stale: during prerender a navigation is an
             // HTTP redirect, and redirecting to the same address loops forever.
@@ -556,6 +587,7 @@ else if (report is not null)
             if (response is { IsSuccess: true, Value: { } fresh } && selectedId == locationId)
             {
                 report = fresh;
+                await LoadExpiringAsync(locationId);
                 StateHasChanged();
             }
         }
@@ -564,6 +596,21 @@ else if (report is not null)
             // Keep the figures on screen; the next change tries again.
         }
     }
+
+    // The page is about stock levels: without this list the rest still stands.
+    private async Task LoadExpiringAsync(Guid locationId)
+    {
+        ApiResult<PosExpiringStock> response = await Api.GetAsync<PosExpiringStock>(
+            FormattableString.Invariant($"/api/v1/inventory/expiring?locationId={locationId:D}"),
+            CancellationToken.None);
+        if (response is { IsSuccess: true, Value: { } fresh } && selectedId == locationId)
+        {
+            expiring = fresh;
+        }
+    }
+
+    // The same week that turns the expiry alert urgent turns the label red.
+    private static string ExpiryTone(int daysLeft) => daysLeft <= 7 ? "bad" : daysLeft <= 30 ? "warn" : "muted";
 
     public void Dispose()
     {

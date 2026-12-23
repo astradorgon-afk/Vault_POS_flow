@@ -89,6 +89,42 @@ public sealed class StoreMonitoringEndpointTests(PosApiFactory factory)
     }
 
     [Fact]
+    public async Task ExpiringStock_ListsExpiredAndSoonLots_EarliestFirst_AndOnlyForAnAssignedLocation()
+    {
+        LocationId store = await factory.CreateLocationAsync("SM-EX1", "Expiry Store");
+        LocationId other = await factory.CreateLocationAsync("SM-EX2", "Other Expiry Store");
+        ProductId product = await ProductAsync("SM-EXP");
+        DateOnly today = DateOnly.FromDateTime(
+            TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Asia/Manila")).DateTime);
+
+        await LotAsync(store, product, "SOON", today.AddDays(5), 4m);
+        await LotAsync(store, product, "PAST", today.AddDays(-1), 2m);
+        await LotAsync(store, product, "FAR", today.AddDays(400), 9m);
+        await LotAsync(store, product, "SOLD-OUT", today.AddDays(3), 0m);
+        await LotAsync(other, product, "ELSEWHERE", today.AddDays(2), 6m);
+        await AvailableAsync(store, product, 7m, 10m);
+
+        await factory.CreateUserAsync("sm-ex-manager", Roles.StoreManager, locations: [store], tier: ApprovalTier.Tier1);
+        using HttpClient client = factory.CreateClient();
+        string manager = await SignInAsync(client, "sm-ex-manager");
+
+        using HttpResponseMessage response = await GetAsync(
+            client, FormattableString.Invariant($"/api/v1/inventory/expiring?locationId={store.Value:D}"), manager);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+
+        using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        JsonElement[] lots = [.. document.RootElement.GetProperty("lots").EnumerateArray()];
+        lots.Select(l => l.GetProperty("lotNumber").GetString()).Should().Equal("PAST", "SOON");
+        lots.Select(l => l.GetProperty("daysLeft").GetInt32()).Should().Equal(-1, 5);
+        lots[1].GetProperty("quantity").GetDecimal().Should().Be(4m);
+        lots[1].GetProperty("sku").GetString().Should().Be("SM-EXP");
+
+        using HttpResponseMessage foreign = await GetAsync(
+            client, FormattableString.Invariant($"/api/v1/inventory/expiring?locationId={other.Value:D}"), manager);
+        foreign.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task InventoryOverview_ForAStore_CountsOnlyThatStore_AndRefusesAStoreNotAssigned()
     {
         LocationId store = await factory.CreateLocationAsync("SM-OV1", "Overview Store");
@@ -413,6 +449,24 @@ public sealed class StoreMonitoringEndpointTests(PosApiFactory factory)
                   {quantity}, {unitCost}, {quantity * unitCost}, {Guid.CreateVersion7()},
                   {DateTimeOffset.UtcNow}, {0})
              """));
+
+    /// <summary>Puts a dated lot on the shelf directly.</summary>
+    private async Task LotAsync(LocationId locationId, ProductId productId, string lot, DateOnly expiresOn, decimal quantity)
+    {
+        Batch batch = Batch.Create(
+            productId, SupplierId.New(), lot, expiresOn.AddDays(-500), manufacturedOn: null, expiresOn,
+            unitCost: 10m, UserId.New(), DateTimeOffset.UtcNow).Value;
+        await factory.WithServiceAsync(async context =>
+        {
+            context.Batches.Add(batch);
+            InventoryBalance balance = InventoryBalance.CreateEmpty(locationId, productId, batch.Id, InventoryState.Available);
+            context.InventoryBalances.Add(balance);
+
+            // Seeded directly: this pins the read, not the posting rules.
+            context.Entry(balance).Property(b => b.Quantity).CurrentValue = quantity;
+            return await context.SaveChangesAsync();
+        });
+    }
 
     private static async Task<string> SignInAsync(HttpClient client, string userName)
     {

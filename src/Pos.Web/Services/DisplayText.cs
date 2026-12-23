@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Pos.Web.Services;
@@ -56,6 +57,17 @@ public static partial class DisplayText
         "sync.handler_unavailable" => "The server cannot process this kind of work yet, so it was kept for review.",
         _ when string.IsNullOrWhiteSpace(message) => "The server could not accept this work.",
         _ => TidyQuantities(message),
+    };
+
+    /// <summary>How long a lot has left before its expiry date.</summary>
+    /// <param name="daysLeft">Whole days left; 0 on the expiry date, negative after it.</param>
+    /// <returns>The time left in plain words.</returns>
+    public static string ExpiryLabel(int daysLeft) => daysLeft switch
+    {
+        < 0 => "Expired",
+        0 => "Expires today",
+        1 => "1 day left",
+        _ => string.Create(CultureInfo.InvariantCulture, $"{daysLeft:N0} days left"),
     };
 
     [GeneratedRegex("([a-z])([A-Z])", RegexOptions.CultureInvariant)]

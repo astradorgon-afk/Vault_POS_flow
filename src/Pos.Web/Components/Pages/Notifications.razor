@@ -6,6 +6,7 @@
 @inject NotificationStore Store
 @inject VaultFlowApiClient Api
 @inject NavigationManager Navigation
+@inject UserSession Session
 
 <PageTitle>Notifications · VaultFlow</PageTitle>
 
@@ -358,10 +359,13 @@
 
     private static string Tone(PosNotification item) => item.Severity switch { 3 => "bad", 2 => "warn", _ => "info" };
 
-    private static string? TargetHref(PosNotification item) => (item.ReferenceDocumentType, item.ReferenceDocumentId) switch
+    private string? TargetHref(PosNotification item) => (item.ReferenceDocumentType, item.ReferenceDocumentId) switch
     {
         (6, Guid id) => $"sales/{id}",
         (7, Guid id) => $"returns/{id}",
+        // Expiry and low-stock alerts are answered from the location's stock page.
+        _ when item is { Kind: 1 or 2 or 3, LocationId: { } location } && Session.HasPermission("inventory.view") && Session.CanUseInventoryLocation(location)
+            => $"inventory/stock?store={location:D}",
         _ => null,
     };
 

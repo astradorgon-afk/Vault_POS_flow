@@ -94,6 +94,13 @@ public static class StoreMonitoringEndpoints
             .WithName("GetStockLevels")
             .WithSummary("Gets a location's stock per product with its thresholds and how long it is expected to last.");
 
+        app.MapGet("/api/v1/inventory/expiring", GetExpiringStockAsync)
+            .RequireAuthorization()
+            .WithMetadata(new RequirePermissionAttribute(Permissions.Inventory.View) { Scope = ScopeSource.None })
+            .WithTags("Inventory")
+            .WithName("GetExpiringStock")
+            .WithSummary("Gets a location's lots that have expired or expire within its warning period, earliest first.");
+
         return app;
     }
 
@@ -623,6 +630,78 @@ public static class StoreMonitoringEndpoints
         return [.. aggregate(loaded.AsQueryable())];
     }
 
+    /// <summary>
+    /// What to sell or send out first. Days are counted on the location's own
+    /// date, so stock that expired overnight reads as expired from midnight there
+    /// even while it is still waiting for the expiry sweep to set it aside.
+    /// </summary>
+    private static async Task<IResult> GetExpiringStockAsync(
+        PosDbContext context,
+        DatabasePermissionEvaluator evaluator,
+        ICurrentUser currentUser,
+        ISystemClock clock,
+        [FromQuery] Guid locationId,
+        CancellationToken cancellationToken)
+    {
+        UserAuthorization authorization = await evaluator
+            .GetAuthorizationAsync(currentUser.UserId ?? UserId.Empty, cancellationToken)
+            .ConfigureAwait(false);
+
+        LocationId scope = new(locationId);
+        Location? location = await context.Locations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == scope && l.Kind != LocationKind.External, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (location is null)
+        {
+            return ProblemDetailsMapping.ToProblem(
+                Result.Failure(Error.NotFound("expiring_stock.location_unknown", "That location does not exist.")),
+                currentUser.CorrelationId.Value);
+        }
+
+        if (!authorization.HasAllLocations && !authorization.Locations.Contains(scope))
+        {
+            return TypedResults.Forbid();
+        }
+
+        int warningDays = location.Settings?.ExpiryWarningDays ?? LocationSettings.Default.ExpiryWarningDays;
+        DateOnly today = clock.BusinessDateFor(location.TimeZoneId);
+        DateOnly horizon = today.AddDays(warningDays);
+
+        var held = await context.InventoryBalances
+            .AsNoTracking()
+            .Where(b => b.LocationId == scope && b.State == InventoryState.Available && b.Quantity > 0m)
+            .Join(
+                context.Batches.Where(batch => batch.ExpiresOn != null && batch.ExpiresOn <= horizon),
+                balance => balance.BatchKey,
+                batch => batch.Id,
+                (balance, batch) => new { balance.ProductId, balance.Quantity, BatchId = batch.Id, batch.LotNumber, batch.ExpiresOn })
+            .Join(
+                context.Products,
+                lot => lot.ProductId,
+                product => product.Id,
+                (lot, product) => new { Lot = lot, product.Sku, product.Name })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        List<ExpiringStockLot> lots = [.. held
+            .Select(row => new ExpiringStockLot(
+                row.Lot.ProductId.Value,
+                row.Sku.Value,
+                row.Name,
+                row.Lot.BatchId.Value,
+                row.Lot.LotNumber,
+                row.Lot.Quantity,
+                row.Lot.ExpiresOn!.Value,
+                row.Lot.ExpiresOn.Value.DayNumber - today.DayNumber))
+            .OrderBy(lot => lot.ExpiresOn)
+            .ThenBy(lot => lot.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(lot => lot.LotNumber, StringComparer.OrdinalIgnoreCase)];
+
+        return TypedResults.Ok(new ExpiringStockReport(location.Id.Value, warningDays, lots));
+    }
+
     private static async Task<IResult> GetStockLevelsAsync(
         PosDbContext context,
         DatabasePermissionEvaluator evaluator,
@@ -882,6 +961,23 @@ public sealed record StoreMovementActivity(
     /// <summary>The DR number issued when the stock was released, when dispatched.</summary>
     public string? DeliveryReceiptNumber { get; init; }
 }
+
+/// <summary>A location's lots that have expired or expire within its warning period, earliest first.</summary>
+public sealed record ExpiringStockReport(
+    Guid LocationId,
+    int WarningDays,
+    IReadOnlyList<ExpiringStockLot> Lots);
+
+/// <summary>One sellable lot near its expiry; <c>DaysLeft</c> is 0 on the expiry date and negative after it.</summary>
+public sealed record ExpiringStockLot(
+    Guid ProductId,
+    string Sku,
+    string Name,
+    Guid BatchId,
+    string LotNumber,
+    decimal Quantity,
+    DateOnly ExpiresOn,
+    int DaysLeft);
 
 /// <summary>A location's stock per product; the daily sales rate averages the
 /// last <c>SalesRateDays</c> days.</summary>

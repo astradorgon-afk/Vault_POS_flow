@@ -731,6 +731,23 @@ public sealed record PosStockLevelReport(
     int SalesRateDays,
     IReadOnlyList<PosStockLevel> Products);
 
+/// <summary>A location's lots that have expired or are about to, earliest first.</summary>
+public sealed record PosExpiringStock(
+    Guid LocationId,
+    int WarningDays,
+    IReadOnlyList<PosExpiringLot> Lots);
+
+/// <summary>One lot near its expiry; DaysLeft is 0 on the expiry date and negative after it.</summary>
+public sealed record PosExpiringLot(
+    Guid ProductId,
+    string Sku,
+    string Name,
+    Guid BatchId,
+    string LotNumber,
+    decimal Quantity,
+    DateOnly ExpiresOn,
+    int DaysLeft);
+
 /// <summary>One product's stock at a location; Status is Out, Low, Healthy or Over.</summary>
 public sealed record PosStockLevel(
     Guid ProductId,

@@ -36,6 +36,14 @@ public sealed class DisplayTextTests
         => DisplayText.SyncStatus(stored).Should().Be(shown);
 
     [Theory]
+    [InlineData(-3, "Expired")]
+    [InlineData(0, "Expires today")]
+    [InlineData(1, "1 day left")]
+    [InlineData(45, "45 days left")]
+    public void ExpiryLabel_SaysHowLongIsLeft(int daysLeft, string shown)
+        => DisplayText.ExpiryLabel(daysLeft).Should().Be(shown);
+
+    [Theory]
     [InlineData("sync.sequence_gap_timeout", "The missing device sequence did not arrive before the gap timeout.", "Earlier work from this device never arrived.")]
     [InlineData("purchasing.receipt_expires_on_required", "Paracetamol needs an expiry date.", "Paracetamol needs an expiry date.")]
     [InlineData("inventory.insufficient", "Only 4.0000 left.", "Only 4 left.")]

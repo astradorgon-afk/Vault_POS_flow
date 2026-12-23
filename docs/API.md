@@ -189,6 +189,7 @@ product, the new price row and the new conversion respectively).
 |---|---|---|
 | GET | `/api/v1/inventory/balances?locationId&productId&state` | `inventory.view` (+ scope) |
 | GET | `/api/v1/inventory/balances/summary?productId` | `inventory.view` |
+| GET | `/api/v1/inventory/expiring?locationId` | `inventory.view` (caller's locations) |
 | GET | `/api/v1/inventory/movements?...` | `inventory.movement.view` |
 | GET | `/api/v1/inventory/movements/group/{movementGroupId}` | `inventory.movement.view` |
 | GET | `/api/v1/inventory/products/{id}/history` | `inventory.movement.view` |
@@ -212,6 +213,10 @@ product, the new price row and the new conversion respectively).
 | POST | `/api/v1/inventory/reconcile` | `inventory.rebuild_balances` |
 | GET | `/api/v1/inventory/exceptions/negative-attempts?locationId&productId&from&to&offset&limit` | `inventory.view.all` |
 | GET | `/api/v1/inventory/exceptions/negative-attempts/summary?locationId&from&to` | `inventory.view.all` |
+
+`expiring` lists the location's sellable lots that have expired or expire within
+its `ExpiryWarningDays`, earliest first. `daysLeft` is counted on the location's
+own date: 0 on the expiry date, negative after it.
 
 There is **no** endpoint that sets a quantity. The only inventory-affecting
 routes are document-driven.
@@ -847,7 +852,6 @@ GET /api/v1/reports/transfers                 report.view
 GET /api/v1/reports/purchases                 report.view
 GET /api/v1/reports/supplier-performance      report.view
 GET /api/v1/reports/adjustments               report.view
-GET /api/v1/reports/expiry                    report.view
 GET /api/v1/reports/shrinkage                 report.view.financial
 GET /api/v1/reports/count-variance            report.view
 GET /api/v1/reports/unauthorized-inventory    report.view
