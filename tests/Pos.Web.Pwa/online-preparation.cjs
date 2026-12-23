@@ -1,6 +1,8 @@
 const { chromium } = require(process.env.VAULTFLOW_PLAYWRIGHT_PACKAGE || 'playwright');
 
 const origin = process.argv[2] || 'http://127.0.0.1:5436';
+// The sign-in button stays off until the page can hear it; anything typed sooner is lost.
+const listening = page => page.waitForFunction(() => document.querySelector('button[type=submit]')?.disabled === false);
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -12,7 +14,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     page.on('requestfailed', request => failedRequests.push(`${request.url()}: ${request.failure()?.errorText}`));
     await page.goto(origin + '/login');
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
-    await page.waitForTimeout(1000);
+    await listening(page);
     if (await page.getByLabel('Setup code').count())
       throw new Error('Enrollment code appeared before a successful login.');
     await page.getByLabel('Username or email').fill('pilot');
@@ -54,7 +56,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await context.setOffline(true);
     await page.goto(origin + '/login');
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
-    await page.waitForTimeout(1000);
+    await listening(page);
     await page.getByText('Opening saved data').waitFor({ state: 'hidden' });
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('account-password');
@@ -64,7 +66,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await context.setOffline(false);
     await page.goto(origin + '/login');
     await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
-    await page.waitForTimeout(1000);
+    await listening(page);
     if (await page.getByLabel('Setup code').count())
       throw new Error('Enrollment was requested again for an enrolled installation.');
     await page.getByLabel('Username or email').fill('pilot');
@@ -84,7 +86,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     await onlineOnlyContext.route('**/_content/Pos.SharedUI/login.css', route => route.abort());
     const onlineOnly = await onlineOnlyContext.newPage();
     await onlineOnly.goto(origin + '/login');
-    await onlineOnly.waitForTimeout(1000);
+    await listening(onlineOnly);
     await onlineOnly.getByLabel('Username or email').fill('pilot');
     await onlineOnly.getByLabel('Password', { exact: true }).fill('account-password');
     await onlineOnly.getByRole('button', { name: 'Open workspace' }).click();
@@ -104,7 +106,7 @@ const origin = process.argv[2] || 'http://127.0.0.1:5436';
     // Declining is remembered: the next sign-in goes straight to the workspace.
     await onlineOnly.getByRole('button', { name: 'Sign out' }).click();
     await onlineOnly.getByRole('heading', { name: 'Welcome back' }).waitFor();
-    await onlineOnly.waitForTimeout(1000);
+    await listening(onlineOnly);
     await onlineOnly.getByLabel('Username or email').fill('pilot');
     await onlineOnly.getByLabel('Password', { exact: true }).fill('account-password');
     await onlineOnly.getByRole('button', { name: 'Open workspace' }).click();

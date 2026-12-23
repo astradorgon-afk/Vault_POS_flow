@@ -362,8 +362,12 @@
     .is-railed .nav-group + .nav-group { padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .12); }
     .is-railed .nav-link small { position: absolute; top: 1px; right: 2px; min-width: 18px; margin: 0; padding: 0 4px; font-size: .8rem; line-height: 17px; }
     .is-railed .sidebar-footer { justify-content: center; padding: 10px 0; }
+    /* On the narrow menu a section is just its arrow, with a dot when work waits inside. */
+    .is-railed .nav-toggle { position: relative; justify-content: center; min-height: 26px; padding: 0; }
+    .is-railed .nav-toggle svg { margin: 0; }
+    .is-railed .nav-toggle small { position: absolute; top: 2px; right: 8px; min-width: 9px; width: 9px; height: 9px; padding: 0; overflow: hidden; color: transparent; }
     /* The words stay for screen readers; the tooltip shows them to everyone else. */
-    .is-railed :is(.nav-heading, .nav-link > span, .brand > span:last-child, .sidebar-footer > strong) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .is-railed :is(.nav-heading:not(.nav-toggle), .nav-toggle > span, .nav-link > span, .brand > span:last-child, .sidebar-footer > strong) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 .app-main .content .approvals-empty > svg { width: 34px; color: var(--forest-bright); }

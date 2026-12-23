@@ -25,15 +25,15 @@
 
 @if (loading)
 {
-    <section class="report-empty" aria-live="polite"><span class="book-mark">VF</span><div><strong>Building the daily operations summary</strong></div></section>
+    <section class="report-empty" aria-live="polite"><span class="book-mark" aria-hidden="true"><AppIcon Name="report" /></span><div><strong>Loading…</strong></div></section>
 }
 else if (report is null)
 {
-    <section class="report-empty"><span class="book-mark" aria-hidden="true">VF</span><div><strong>Choose a location and business date.</strong></div></section>
+    <section class="report-empty"><span class="book-mark" aria-hidden="true"><AppIcon Name="report" /></span><div><strong>Choose a location and business date.</strong></div></section>
 }
 else
 {
-    <section class="report-banner @(SelectedIsWarehouse ? "is-warehouse" : null)">
+    <section class="report-banner">
         <span class="banner-icon" aria-hidden="true"><AppIcon Name="@(SelectedIsWarehouse ? "box" : "location")" /></span>
         <div class="banner-identity">
             <strong>@report.Name</strong>

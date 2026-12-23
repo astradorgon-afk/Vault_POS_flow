@@ -77,6 +77,15 @@ h1:focus { outline: none; }
 .brand small { color: #a9c1b5; font-size: .8rem; letter-spacing: .03em; }
 .nav-stack { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 12px 12px; scrollbar-width: thin; scrollbar-color: #567566 transparent; }
 .nav-heading { margin: 6px 12px 2px; font-size: .8rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #8fb3a1; }
+/* A section name is also the button that folds its links away. */
+.nav-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: 0; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+.nav-toggle:hover { background: rgba(255,255,255,.07); color: #dbe8e1; }
+.nav-toggle > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nav-toggle svg { flex: none; width: 16px; height: 16px; margin-left: auto; transition: transform .15s; }
+.nav-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.nav-toggle.is-here { color: var(--mint); }
+.nav-toggle small { min-width: 22px; margin-left: auto; padding: 2px 7px; border-radius: 99px; background: var(--amber); color: #3b2c05; font-size: .8rem; font-weight: 800; letter-spacing: 0; text-align: center; }
+.nav-toggle small + svg { margin-left: 0; }
 .nav-link { min-height: 33px; display: flex; align-items: center; gap: 11px; padding: 0 12px; border-radius: 9px; color: #dbe8e1; text-decoration: none; font-size: .85rem; font-weight: 600; transition: background .15s,color .15s,transform .15s; }
 .nav-link > span { width: auto; min-width: 0; overflow: hidden; font-size: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .nav-link small { border: 1px solid #8f332c; text-transform: uppercase; margin-left: auto; min-width: 22px; padding: 2px 7px; border-radius: 99px; background: var(--danger); color: #fff; text-align: center; font-size: .8rem; }
@@ -847,6 +856,7 @@ select.qr-field{cursor:pointer}
   .nav-scrim { z-index: 48 !important; }
   .sidebar::before { content: ""; display: block; width: 40px; height: 5px; margin: 8px auto 0; border-radius: 99px; background: rgba(255, 255, 255, .35); flex: none; }
   .nav-link { min-height: 48px; }
+  .nav-toggle { display: flex; min-height: 44px; }
 
   /* Notices float above the tab bar, not behind it. */
   .scan-feedback, .pr-notice { bottom: calc(84px + env(safe-area-inset-bottom)) !important; }

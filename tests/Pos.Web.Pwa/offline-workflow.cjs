@@ -135,6 +135,14 @@ async function expectAvailable(page, quantity) {
     await page.getByLabel('Username or email').fill('pilot');
     await page.getByLabel('Password', { exact: true }).fill('correct horse battery staple');
     await page.getByRole('button', { name: 'Open workspace' }).click();
+    // A menu section folds, the choice is kept on the device, and it opens again.
+    const menu = page.getByRole('navigation', { name: 'Primary navigation' });
+    const inventorySection = menu.getByRole('button', { name: 'Inventory' });
+    await inventorySection.click();
+    await menu.getByRole('link', { name: 'Stock levels' }).waitFor({ state: 'detached' });
+    if (await inventorySection.getAttribute('aria-expanded') !== 'false') throw new Error('The folded menu section still reads as open.');
+    if (await page.evaluate(() => localStorage.getItem('vaultflow.menu.sections')) !== 'Inventory=0') throw new Error('The folded menu section was not remembered.');
+    await inventorySection.click();
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'Stock levels' }).click();
     await expectAvailable(page, '12');
     await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: /Pending work/ }).click();

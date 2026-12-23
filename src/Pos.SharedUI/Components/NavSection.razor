@@ -1,0 +1,68 @@
+@inject IJSRuntime JS
+
+@* One section of the main menu. Its name is a button that folds the links away;
+   the count of waiting work stays on the name while they are hidden. *@
+<div class="nav-group @(IsOpen ? null : "is-closed")" role="group" aria-label="@Name" @ref="group">
+    <button type="button" class="nav-heading nav-toggle @(IsHere && !IsOpen ? "is-here" : null)" aria-expanded="@(IsOpen ? "true" : "false")"
+            title="@((IsOpen ? "Hide " : "Show ") + Name)" @onclick="ToggleAsync">
+        <span>@Name</span>
+        @if (!IsOpen && Waiting > 0)
+        {
+            <small>@(Waiting > 99 ? "99+" : Waiting)<span class="visually-hidden"> waiting for you</span></small>
+        }
+        <svg viewBox="0 0 24 24" width="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+    </button>
+    @if (IsOpen)
+    {
+        @ChildContent
+    }
+</div>
+
+@code {
+    /// <summary>Gets or sets the section name.</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets whether the links show.</summary>
+    [Parameter] public bool IsOpen { get; set; } = true;
+
+    /// <summary>Gets or sets whether the page on screen belongs to this section.</summary>
+    [Parameter] public bool IsHere { get; set; }
+
+    /// <summary>Gets or sets how much work waits behind the links.</summary>
+    [Parameter] public int Waiting { get; set; }
+
+    /// <summary>Gets or sets the links.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Raised when the name is pressed.</summary>
+    [Parameter] public EventCallback OnToggle { get; set; }
+
+    private ElementReference group;
+    private bool reveal;
+
+    private async Task ToggleAsync()
+    {
+        reveal = !IsOpen;
+        await OnToggle.InvokeAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!reveal || !IsOpen)
+        {
+            return;
+        }
+
+        // A section opened near the foot of the menu would show its links off the screen.
+        reveal = false;
+        try
+        {
+            await using IJSObjectReference menu = await JS.InvokeAsync<IJSObjectReference>("import", "/_content/Pos.SharedUI/menu.js");
+            await menu.InvokeVoidAsync("show", group);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            // The links are still there to scroll to.
+        }
+    }
+}

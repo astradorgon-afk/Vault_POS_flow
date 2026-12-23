@@ -10,22 +10,22 @@
 .report-message { margin:0 0 1rem; padding:.8rem 1rem; border-left:3px solid var(--amber); background:var(--amber-soft); color:#6e5011; }
 .report-empty { min-height:300px; display:flex; align-items:center; justify-content:center; gap:1.2rem; border:1px dashed var(--line-strong); border-radius:18px; background:#fff; color:var(--muted); }
 .report-empty div { display:grid; gap:.3rem; }.report-empty strong { color:var(--ink); font:700 1.05rem 'Manrope'; }
-.book-mark { width:58px; height:68px; display:grid; place-items:center; border-radius:3px 13px 3px 3px; background:var(--amber); color:#2b240f; font:800 .9rem 'Manrope'; box-shadow:inset 7px 0 rgba(43,36,15,.22); }
+.book-mark { flex:none; width:56px; height:56px; display:grid; place-items:center; border-radius:14px; background:var(--mint-soft); color:var(--forest); }
+.book-mark ::deep svg { width:26px; height:26px; }
 
 /* --- Location banner --- */
-.report-banner { display:flex; align-items:center; gap:1.1rem; padding:1.35rem 1.6rem; border-radius:16px; background:var(--amber); color:#2b240f; }
-.report-banner.is-warehouse { background:#e3c268; }
-.banner-icon { flex:none; display:grid; place-items:center; width:52px; height:52px; border-radius:13px; background:rgba(43,36,15,.14); color:#2b240f; }
+.report-banner { display:flex; align-items:center; gap:1.1rem; padding:1.35rem 1.6rem; border:1px solid var(--line); border-radius:16px; background:#fff; color:var(--ink); }
+.banner-icon { flex:none; display:grid; place-items:center; width:52px; height:52px; border-radius:13px; background:var(--mint-soft); color:var(--forest); }
 .banner-icon ::deep svg { width:26px; height:26px; }
 .banner-identity { display:grid; gap:.15rem; min-width:0; }
-.banner-identity strong { font:700 1.65rem/1.1 'Manrope'; letter-spacing:-.025em; }
-.banner-identity small { color:#5c4c21; font-size:.88rem; font-weight:600; }
-.banner-stat { margin-left:auto; display:flex; align-items:center; gap:.9rem; padding-left:1.5rem; border-left:1px solid rgba(43,36,15,.28); }
-.banner-stat>span { display:grid; place-items:center; color:#5c4c21; }
+.banner-identity strong { font:700 1.3rem/1.15 'Manrope'; letter-spacing:-.025em; }
+.banner-identity small { color:var(--muted); font-size:.88rem; font-weight:600; }
+.banner-stat { margin-left:auto; display:flex; align-items:center; gap:.9rem; padding-left:1.5rem; border-left:1px solid var(--line); }
+.banner-stat>span { display:grid; place-items:center; color:var(--forest); }
 .banner-stat ::deep svg { width:26px; height:26px; }
 .banner-stat div { display:grid; gap:.05rem; text-align:right; }
-.banner-stat strong { font:700 1.75rem/1 'Manrope'; }
-.banner-stat small { color:#5c4c21; font-size:.8rem; font-weight:600; }
+.banner-stat strong { font:700 1.5rem/1 'Manrope'; }
+.banner-stat small { color:var(--muted); font-size:.8rem; font-weight:600; }
 
 /* --- Stat cards --- */
 .stat-row { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-top:1rem; }
@@ -37,7 +37,7 @@
 .stat-badge { flex:none; display:grid; place-items:center; width:46px; height:46px; margin-left:auto; border-radius:50%; }
 .stat-badge ::deep svg { width:22px; height:22px; }
 .stat-badge.is-in { background:var(--mint-soft); color:var(--forest); }
-.stat-badge.is-out { background:var(--amber-soft); color:#8a6413; }
+.stat-badge.is-out { background:#e6f0f7; color:#2c5f86; }
 .stat-pill { padding:.32rem .7rem; border-radius:999px; background:var(--amber-soft); color:#7a5a12; font-size:.8rem; font-weight:700; white-space:nowrap; }
 .stat-card small { margin-top:auto; color:var(--muted); font-size:.82rem; }
 
@@ -46,7 +46,7 @@
 .report-panel { padding:1.35rem 1.5rem 1.5rem; border:1px solid var(--line); border-radius:16px; background:#fff; margin-top:1rem; }
 .report-grid .report-panel { margin-top:0; height:100%; }
 .report-panel header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:1.1rem; }
-.report-panel h2 { margin:0; font:700 1.3rem 'Manrope'; letter-spacing:-.02em; }
+.report-panel h2 { margin:0; font:700 1.1rem 'Manrope'; letter-spacing:-.02em; }
 .report-panel header p { margin:.25rem 0 0; color:var(--muted); font-size:.85rem; }
 .panel-link { padding:0; border:0; background:none; color:var(--forest); font-size:.82rem; font-weight:700; cursor:pointer; white-space:nowrap; }
 .panel-link:hover { text-decoration:underline; }
@@ -64,7 +64,7 @@
 .activity-table td:first-child { font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--muted); }
 .is-numeric { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .units-in { color:var(--forest); font-weight:700; }
-.units-out { color:#8a6413; font-weight:700; }
+.units-out { color:#2c5f86; font-weight:700; }
 .activity-ref { font-weight:600; }
 .activity-dr { display:block; color:var(--muted); font-size:.8rem; }
 .activity-kind { margin-right:.45rem; }
@@ -72,7 +72,7 @@
 .items-table td:first-child { font-weight:600; }
 .direction { display:inline-block; padding:.15rem .5rem; border-radius:999px; font-size:.8rem; font-weight:800; text-transform:uppercase; letter-spacing:.04em; }
 .direction.incoming { background:var(--mint-soft); color:var(--forest); }
-.direction.outgoing { background:var(--amber-soft); color:#765715; }
+.direction.outgoing { background:#e6f0f7; color:#2c5f86; }
 
 /* Movement chart */
 .chart-shell { position:relative; height:185px; padding:.6rem .2rem 0; border:1px dashed var(--line-strong); border-radius:12px; background:repeating-linear-gradient(to right,transparent 0,transparent calc(14.28% - 1px),var(--line) calc(14.28% - 1px),var(--line) 14.28%); }
@@ -85,14 +85,14 @@
 .movement-chart { display:flex; align-items:flex-end; gap:4px; height:100%; }
 .chart-bar { flex:1; display:flex; align-items:flex-end; justify-content:center; gap:3px; min-width:0; height:100%; }
 .chart-bar .bar-in { width:100%; max-width:9px; background:var(--forest); border-radius:3px 3px 0 0; }
-.chart-bar .bar-out { width:100%; max-width:9px; background:#d47a2a; border-radius:3px 3px 0 0; }
+.chart-bar .bar-out { width:100%; max-width:9px; background:#5486b3; border-radius:3px 3px 0 0; }
 .chart-axis { display:flex; margin-top:.5rem; color:var(--muted); font-size:.8rem; }
 .chart-axis span { flex:1; text-align:center; min-width:0; }
 .chart-legend { display:flex; gap:1.5rem; margin-top:.8rem; font-size:.8rem; color:var(--muted); }
 .chart-legend span { display:flex; align-items:center; gap:.45rem; }
 .chart-legend span::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; }
 .chart-legend .legend-in::before { background:var(--forest); }
-.chart-legend .legend-out::before { background:#d47a2a; }
+.chart-legend .legend-out::before { background:#5486b3; }
 
 @media(max-width:1100px) {
     .stat-row { grid-template-columns:repeat(2,1fr); }

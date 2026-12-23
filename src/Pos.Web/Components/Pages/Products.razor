@@ -13,7 +13,7 @@
         </div>
         @if (CanCreate)
         {
-            <button type="button" class="search-action add-product" @onclick="ToggleCreate"><span aria-hidden="true">+</span> @(showCreate ? "Close form" : "Add product")</button>
+            <button type="button" class="search-action add-product" @onclick="ToggleCreate"><AppIcon Name="@(showCreate ? "close" : "plus")" /> @(showCreate ? "Close form" : "Add product")</button>
         }
     </header>
 
@@ -204,6 +204,7 @@
     <section class="search-strip">
         <label class="catalog-search">
             <span class="catalog-sr">Search the catalogue</span>
+            <AppIcon Name="search" />
             <input type="search" @bind="search" @bind:event="oninput" @bind:after="OnSearchTypedAsync"
                    placeholder="Search product name, SKU or barcode..." />
         </label>
@@ -340,8 +341,7 @@
                 @foreach (IGrouping<Guid, PosCatalogProduct> group in products.GroupBy(product => product.CategoryId).OrderByDescending(group => group.Count()).ThenBy(group => CategoryName(group.Key), StringComparer.OrdinalIgnoreCase))
                 {
                     string categoryName = CategoryName(group.Key);
-                    string tone = CategoryTone(categoryName);
-                    <section class="category-card @tone" @key="group.Key" aria-label="@categoryName">
+                    <section class="category-card" @key="group.Key" aria-label="@categoryName">
                         <button type="button" class="category-head" aria-expanded="@(!collapsedCategories.Contains(group.Key))" @onclick="() => ToggleCategory(group.Key)">
                             <span class="category-icon"><AppIcon Name="@CategoryIcon(categoryName)" /></span>
                             <strong>@categoryName</strong>

@@ -59,32 +59,32 @@ else
         </div>
         @if (unlocked)
         {
-            <div class="nav-group"><span class="nav-heading">Inventory</span>
+            <NavSection Name="Inventory" IsOpen="@folds.IsOpen("Inventory", true)" IsHere="@(MenuSection == "Inventory")" OnToggle="@(() => ToggleMenuAsync("Inventory", true))">
                 @if (CanInventory) { <NavLink class="nav-link" href="inventory/stock" @onclick="CloseNavigation"><AppIcon Name="box" /> <span>Stock levels</span></NavLink><OnlineFeatureLink Href="/inventory/counts" Icon="ledger" Label="Stock counts" Connected="@connected" /> }
                 @if (CanViewStores) { <OnlineFeatureLink Href="/transfers" Icon="location" Label="Transfers" Connected="@connected" /> }
                 @if (CanApproveRestock) { <OnlineFeatureLink Href="/restock/approvals" Icon="ledger" Label="Restock approvals" Connected="@connected" /> }
                 @if (CanFulfillRestock) { <OnlineFeatureLink Href="/restock/fulfillment" Icon="box" Label="Restock fulfillment" Connected="@connected" /> }
                 @if (CanRequestRestock && !CanApproveRestock && !CanFulfillRestock) { <NavLink class="nav-link" href="restock" @onclick="CloseNavigation"><AppIcon Name="ledger" /> <span>Restock requests</span></NavLink> }
                 @if (CanReceive) { <NavLink class="nav-link" href="receiving" @onclick="CloseNavigation"><AppIcon Name="receipt" /> <span>Goods receiving</span></NavLink> }
-                @if (HasPermission("inventory.view.all")) { <OnlineFeatureLink Href="/inventory/exceptions" Icon="alert" Label="Exceptions" Connected="@connected" /> }
-            </div>
-            @if (CanViewStores || HasPermission("sale.view") || HasPermission("report.view")) { <div class="nav-group"><span class="nav-heading">Stores</span>
+                @if (HasPermission("inventory.view.all")) { <OnlineFeatureLink Href="/inventory/exceptions" Icon="alert" Label="Failed attempts" Connected="@connected" /> }
+            </NavSection>
+            @if (CanViewStores || HasPermission("sale.view") || HasPermission("report.view")) { <NavSection Name="Stores" IsOpen="@folds.IsOpen("Stores", false)" IsHere="@(MenuSection == "Stores")" OnToggle="@(() => ToggleMenuAsync("Stores", false))">
                 @if (CanViewStores) { <OnlineFeatureLink Href="/stores" Icon="location" Label="Store movement" Connected="@connected" /> }
                 @if (HasPermission("sale.view")) { <OnlineFeatureLink Href="/sales" Icon="ledger" Label="Sales ledger" Connected="@connected" /><OnlineFeatureLink Href="/analytics/products" Icon="trend-up" Label="Product analytics" Connected="@connected" /> }
                 @if (HasPermission("report.view")) { <OnlineFeatureLink Href="/reports" Icon="report" Label="Daily reports" Connected="@connected" /> }
-            </div> }
-            @if (CanViewPurchasing) { <div class="nav-group"><span class="nav-heading">Purchasing</span>
+            </NavSection> }
+            @if (CanViewPurchasing) { <NavSection Name="Purchasing" IsOpen="@folds.IsOpen("Purchasing", true)" IsHere="@(MenuSection == "Purchasing")" OnToggle="@(() => ToggleMenuAsync("Purchasing", true))">
                 <NavLink class="nav-link" href="purchasing" @onclick="CloseNavigation"><AppIcon Name="receipt" /> <span>Purchase orders</span></NavLink>
-            </div> }
-            @if (HasPermission("location.manage") || HasPermission("user.manage") || HasPermission("role.manage") || HasPermission("device.manage") || HasPermission("sync.manage")) { <div class="nav-group"><span class="nav-heading">Administration</span>
+            </NavSection> }
+            @if (HasPermission("location.manage") || HasPermission("user.manage") || HasPermission("role.manage") || HasPermission("device.manage") || HasPermission("sync.manage")) { <NavSection Name="Administration" IsOpen="@folds.IsOpen("Administration", false)" IsHere="@(MenuSection == "Administration")" OnToggle="@(() => ToggleMenuAsync("Administration", false))">
                 @if (HasPermission("location.manage")) { <OnlineFeatureLink Href="/admin/locations" Icon="location" Label="Locations" Connected="@connected" /> }
                 @if (HasPermission("user.manage") || HasPermission("role.manage")) { <OnlineFeatureLink Href="/admin/users" Icon="people" Label="People &amp; roles" Connected="@connected" /> }
                 @if (HasPermission("device.manage")) { <OnlineFeatureLink Href="/admin/devices" Icon="device" Label="Devices" Connected="@connected" /> }
                 @if (HasPermission("sync.manage")) { <OnlineFeatureLink Href="/sync/failures" Icon="sync" Label="Sync failures" Connected="@connected" /> }
-            </div> }
-            <div class="nav-group"><span class="nav-heading">On this device</span><NavLink class="nav-link" href="sync" @onclick="CloseNavigation"><AppIcon Name="sync" /> <span>Pending work</span><small>@PendingCount</small></NavLink>
+            </NavSection> }
+            <NavSection Name="On this device" IsOpen="@folds.IsOpen("On this device", true)" IsHere="@(MenuSection == "On this device")" Waiting="@PendingCount" OnToggle="@(() => ToggleMenuAsync("On this device", true))"><NavLink class="nav-link" href="sync" @onclick="CloseNavigation"><AppIcon Name="sync" /> <span>Pending work</span><small>@PendingCount</small></NavLink>
                 @if (canProvision) { <NavLink class="nav-link" href="team" @onclick="CloseNavigation"><AppIcon Name="people" /> <span>Offline access</span></NavLink> }
-            </div>
+            </NavSection>
         }
     </nav>
     <div class="sidebar-footer"><div><span>Signed in as</span><strong>@displayName</strong></div><button class="sign-out" type="button" @onclick="LockAsync"><AppIcon Name="logout" /> Lock workspace</button></div>
@@ -662,6 +662,16 @@ else
     }
     private void ToggleNavigation() => navigationOpen = !navigationOpen;
     private void CloseNavigation() => navigationOpen = false;
+
+    // Sections whose pages all need Wi-Fi start folded; the rest are what this app is for.
+    private readonly MenuFolds folds = new();
+    private string? MenuSection => section switch { "purchase" => "Purchasing", "receiving" or "inventory" or "restock" => "Inventory", "stores" => "Stores", "queue" or "prepare" => "On this device", _ => null };
+    private async Task ToggleMenuAsync(string name, bool openByDefault)
+    {
+        folds.Toggle(name, openByDefault);
+        try { await JS.InvokeVoidAsync("localStorage.setItem", MenuFolds.StorageKey, folds.Save()); }
+        catch (JSException) { /* It still applies until the page is reloaded. */ }
+    }
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs args)
     {
         SetSectionFromUri();
@@ -672,6 +682,7 @@ else
     {
         string path = Navigation.ToBaseRelativePath(Navigation.Uri).TrimEnd('/');
         section = path switch { "purchasing" => "purchase", "receiving" => "receiving", "inventory/stock" => "inventory", "restock" => "restock", "stores" => "stores", "sync" => "queue", "team" => "prepare", _ => "overview" };
+        folds.Arrive(MenuSection);
     }
     private DeviceView? device;
     private List<ProfileView> profiles = [];
@@ -797,6 +808,8 @@ else
     {
         if (toTop) { toTop = false; await JS.InvokeVoidAsync("scrollTo", 0, 0); }
         if (!firstRender) return;
+        try { folds.Load(await JS.InvokeAsync<string?>("localStorage.getItem", MenuFolds.StorageKey)); }
+        catch (JSException) { /* Storage is blocked; the usual sections stay open. */ }
         try { appInstalled = await JS.InvokeAsync<bool>("vaultFlowInstall.isInstalled"); }
         catch (JSException) { showInstallSteps = true; }
         try { store = await JS.InvokeAsync<IJSObjectReference>("import", "/offline/js/offline-store.js"); lifecycle = DotNetObjectReference.Create(this); await store.InvokeVoidAsync("watchLifecycle", lifecycle); await RefreshStateAsync(); ready = true; if (!unlocked && Navigation.ToBaseRelativePath(Navigation.Uri).Trim('/') != "login") Navigation.NavigateTo("/login"); StateHasChanged(); }

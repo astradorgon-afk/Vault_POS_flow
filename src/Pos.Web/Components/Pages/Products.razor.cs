@@ -109,45 +109,16 @@ public sealed partial class Products : IDisposable
     private string CategoryName(Guid categoryId)
         => categories.FirstOrDefault(category => category.Id == categoryId)?.Name ?? "Other products";
 
-    private static string CategoryTone(string name)
+    // The icon alone tells categories apart; the cards share one colour like every other page.
+    private static string CategoryIcon(string name)
     {
-        if (name.Contains("hair", StringComparison.OrdinalIgnoreCase) || name.Contains("shampoo", StringComparison.OrdinalIgnoreCase))
-        {
-            return "tone-mint";
-        }
-
-        if (name.Contains("personal", StringComparison.OrdinalIgnoreCase) || name.Contains("beauty", StringComparison.OrdinalIgnoreCase))
-        {
-            return "tone-blue";
-        }
-
-        if (name.Contains("house", StringComparison.OrdinalIgnoreCase) || name.Contains("clean", StringComparison.OrdinalIgnoreCase))
-        {
-            return "tone-lilac";
-        }
-
-        if (name.Contains("pet", StringComparison.OrdinalIgnoreCase))
-        {
-            return "tone-peach";
-        }
-
-        if (name.Contains("food", StringComparison.OrdinalIgnoreCase) || name.Contains("beverage", StringComparison.OrdinalIgnoreCase))
-        {
-            return "tone-rose";
-        }
-
-        return "tone-slate";
+        bool Has(params string[] words) => words.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase));
+        return Has("hair", "shampoo", "personal", "beauty") ? "bottle"
+            : Has("house", "clean") ? "home"
+            : Has("pet") ? "paw"
+            : Has("food", "beverage") ? "food"
+            : "box";
     }
-
-    private static string CategoryIcon(string name) => CategoryTone(name) switch
-    {
-        "tone-mint" => "bottle",
-        "tone-blue" => "bottle",
-        "tone-lilac" => "home",
-        "tone-peach" => "paw",
-        "tone-rose" => "food",
-        _ => "more",
-    };
 
     private Task PreviousAsync() => LoadAsync(Math.Max(0, offset - pageSize));
 
